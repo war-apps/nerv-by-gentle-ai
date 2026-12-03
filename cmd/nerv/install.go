@@ -6,11 +6,15 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/war-apps/nerv-by-gentle-ai/internal/configure"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/ecosystem"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/install"
+	"github.com/war-apps/nerv-by-gentle-ai/internal/paths"
+	"github.com/war-apps/nerv-by-gentle-ai/internal/version"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/wizard"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/workflowconfig"
 )
@@ -52,7 +56,9 @@ prints a hint naming the command.
 
 Unless --no-configure is given,
 it then runs the interactive setup wizard when stdin is a terminal, or
-prints the "run nerv configure" hint otherwise.
+prints the "run nerv configure" hint otherwise. When the version being
+installed is the one already installed, it first asks whether to change
+the configuration ([y/N]); the wizard runs only on a y.
 
 Flags:
   --require-gentle-ai   Fail (exit 1) when gentle-ai is missing or not 5.x
@@ -141,6 +147,10 @@ func runInstall(args []string, stdout, stderr io.Writer, opts options) int {
 		}
 	}
 
+	// Read before install.Install re-materializes the marketplace, so it is
+	// the version the previous install left.
+	sameVersion := installedPluginVersion(home) == embeddedPluginVersion(opts)
+
 	deps := install.Deps{
 		Home:                        home,
 		SettingsPath:                opts.Settings,
@@ -177,6 +187,10 @@ func runInstall(args []string, stdout, stderr io.Writer, opts options) int {
 		fmt.Fprintln(stdout, "\nRun `nerv configure` to set up NERV.")
 		return 0
 	}
+	if sameVersion && !confirmReconfigure(stdout, opts) {
+		fmt.Fprintln(stdout, "Configuration unchanged. Run `nerv configure` to change it later.")
+		return 0
+	}
 
 	wizDeps := configure.Deps{Home: home, FS: opts.PluginFS, Runner: opts.Runner, Now: opts.Now, LookPath: opts.LookPath, Getenv: opts.Getenv}
 	wizPaths := configure.ResolvePaths(home, "")
@@ -189,6 +203,39 @@ func runInstall(args []string, stdout, stderr io.Writer, opts options) int {
 		return exitCodeFor(err)
 	}
 	return 0
+}
+
+// installedPluginVersion is the version of the plugin an earlier install
+// materialized under <home>/.nerv/marketplace/plugin, or "" when there is
+// none (or it cannot be read).
+func installedPluginVersion(home string) string {
+	v, err := version.PluginVersion(os.DirFS(filepath.Join(paths.Resolve(home).Marketplace, "plugin")))
+	if err != nil {
+		return ""
+	}
+	return v
+}
+
+// embeddedPluginVersion is the version of the plugin this binary ships, or
+// "-" when it cannot be read, so it never matches a missing installed one.
+func embeddedPluginVersion(opts options) string {
+	v, err := version.PluginVersion(opts.PluginFS)
+	if err != nil {
+		return "-"
+	}
+	return v
+}
+
+// confirmReconfigure asks, when the version being installed is already
+// installed, whether to change the configuration; only y/yes confirms.
+func confirmReconfigure(stdout io.Writer, opts options) bool {
+	fmt.Fprintf(stdout, "\nNERV %s is already installed. Change the configuration? [y/N]: ", embeddedPluginVersion(opts))
+	line, sawNewline := readAnswer(opts.Stdin)
+	if !sawNewline {
+		fmt.Fprintln(stdout)
+	}
+	answer := strings.ToLower(strings.TrimSpace(line))
+	return answer == "y" || answer == "yes"
 }
 
 func runUninstall(args []string, stdout, stderr io.Writer, opts options) int {

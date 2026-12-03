@@ -245,7 +245,9 @@ Problems? See [docs/troubleshooting.md](docs/troubleshooting.md) and run
 11. When an installed tool's settings are still in the user `config.yaml`,
     offers `nerv migrate --user` (`[y/N]` on a terminal, a hint otherwise).
 12. Runs the interactive configuration wizard when stdin is a terminal, or
-    prints the `nerv configure` hint otherwise.
+    prints the `nerv configure` hint otherwise. When the version being
+    installed is already installed, it first asks whether to change the
+    configuration (`[y/N]`); the wizard runs only on a `y`.
 
 Flags: `--no-configure` (skip the closing wizard/hint entirely),
 `--no-skills` (skip installing skills), `--require-gentle-ai` (fail with
