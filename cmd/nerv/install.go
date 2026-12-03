@@ -17,8 +17,8 @@ import (
 
 var installUsage = `Usage: nerv install [flags]
 
-Before anything else, when gentle-ai is on PATH and already 5.x, it
-upgrades gentle-ai to its newest 5.x release (gentle-ai upgrade gentle-ai,
+Before anything else, when gentle-ai is on PATH at 5.x or an older major
+(4.x), it upgrades gentle-ai to its newest 5.x release (gentle-ai upgrade gentle-ai,
 then gentle-ai sync), so NERV's own files below are laid over the newest
 gentle-ai. A newer major version is reported and left alone; a failed
 release lookup or upgrade is only a warning, and install continues with
@@ -117,7 +117,7 @@ func runInstall(args []string, stdout, stderr io.Writer, opts options) int {
 		return 1
 	}
 
-	// S4: upgrade gentle-ai to its newest 5.x release before laying NERV's
+	// S4: upgrade gentle-ai (5.x or an older major) to its newest 5.x release before laying NERV's
 	// own files over it (install.Install, below), since gentle-ai sync
 	// rewrites gentle-ai's managed files. A failed release lookup or
 	// upgrade is only a warning: install continues with the gentle-ai it

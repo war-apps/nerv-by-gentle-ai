@@ -305,8 +305,11 @@ func TestInstall_GentleAIOlderMajor_UpgradeHint(t *testing.T) {
 			if got := strings.Contains(stdout.String(), hint); got != tt.wantHint {
 				t.Errorf("hint %q shown = %v, want %v:\n%s", hint, got, tt.wantHint, stdout.String())
 			}
+			if strings.Contains(stdout.String(), "cannot reach") {
+				t.Errorf("output still claims gentle-ai upgrade cannot cross majors:\n%s", stdout.String())
+			}
 			if tt.wantHint {
-				for _, want := range []string{"brew upgrade gentle-ai", "gentle-ai sync", "`gentle-ai upgrade` from " + tt.version[:1] + ".x cannot reach 5.x on go installs"} {
+				for _, want := range []string{"brew upgrade gentle-ai", "gentle-ai sync"} {
 					if !strings.Contains(stdout.String(), want) {
 						t.Errorf("output lacks %q:\n%s", want, stdout.String())
 					}

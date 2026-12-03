@@ -449,9 +449,46 @@ func TestRunInstall_GentleAINewMajor_NotUpgraded(t *testing.T) {
 	}
 }
 
-// An older gentle-ai major gets the explicit v5 upgrade command exactly
-// once: the gentle-ai upgrade step skips it and the preflight prints it.
-func TestRunInstall_GentleAIOlderMajor_HintPrintedOnce(t *testing.T) {
+// An older gentle-ai major is upgraded across majors and synced before
+// NERV's files are laid; the preflight then sees 5.x and prints no hint.
+func TestRunInstall_GentleAIOlderMajor_UpgradedAcrossMajor(t *testing.T) {
+	home := t.TempDir()
+	seedInstalledPluginsForCLI(t, home)
+	var stdout, stderr bytes.Buffer
+	opts := testOptions(home)
+	runner := baseInstallRunner()
+	runner.Responses["gentle-ai --version"] = runnertest.Response{Stdout: "gentle-ai version 4.6.0\n"}
+	opts.Runner = runner
+	srv := gentleAIReleaseServer(t, "v5.1.0")
+	opts.HTTPClient = srv.Client()
+	opts.GentleAIAPIBase = srv.URL
+	record, gentleCalls := gentleAIRunBinaryRecorder()
+	opts.RunBinary = func(ctx context.Context, bin string, args []string, out, errOut io.Writer) (int, error) {
+		if bin == "gentle-ai" && strings.Join(args, " ") == "upgrade gentle-ai" {
+			runner.Responses["gentle-ai --version"] = runnertest.Response{Stdout: "gentle-ai version 5.1.0\n"}
+		}
+		return record(ctx, bin, args, out, errOut)
+	}
+
+	code := run([]string{"install", "--no-skills", "--no-configure"}, &stdout, &stderr, opts)
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0; stdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
+	}
+	if want := []string{"upgrade gentle-ai", "sync"}; !reflect.DeepEqual(*gentleCalls, want) {
+		t.Errorf("gentle-ai runs = %v, want %v", *gentleCalls, want)
+	}
+	if strings.Contains(stdout.String(), "go install github.com/gentleman-programming/gentle-ai/v5") {
+		t.Errorf("hint printed although gentle-ai reached 5.x:\n%s", stdout.String())
+	}
+	if !strings.Contains(stdout.String(), "gentle-ai version : 5.1.0") {
+		t.Errorf("preflight does not report the upgraded gentle-ai:\n%s", stdout.String())
+	}
+}
+
+// An upgrade that leaves gentle-ai on the older major is not synced, and the
+// preflight prints the manual upgrade command exactly once.
+func TestRunInstall_GentleAIOlderMajor_UpgradeDidNotTake(t *testing.T) {
 	home := t.TempDir()
 	seedInstalledPluginsForCLI(t, home)
 	var stdout, stderr bytes.Buffer
@@ -469,8 +506,8 @@ func TestRunInstall_GentleAIOlderMajor_HintPrintedOnce(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0; stdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
 	}
-	if len(*gentleCalls) != 0 {
-		t.Errorf("gentle-ai runs = %v, want none", *gentleCalls)
+	if want := []string{"upgrade gentle-ai"}; !reflect.DeepEqual(*gentleCalls, want) {
+		t.Errorf("gentle-ai runs = %v, want %v", *gentleCalls, want)
 	}
 	hint := "go install github.com/gentleman-programming/gentle-ai/v5/cmd/gentle-ai@latest"
 	if got := strings.Count(stdout.String(), hint); got != 1 {
