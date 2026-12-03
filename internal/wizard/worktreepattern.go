@@ -20,18 +20,20 @@ const (
 )
 
 // worktreePatternOption is one resolved row of the git.worktree_pattern
-// menu (the "default" and, when detected, "herdr" rows): label is its
-// menu name, pattern is the value choosing it writes.
+// menu (the "default" and, when detected, "herdr-tui" and "herdr-app"
+// rows): label is its menu name, pattern is the value choosing it writes.
 type worktreePatternOption struct {
 	label   string
 	pattern string
 }
 
 // worktreePatternField replaces the free-text "Worktree path pattern"
-// prompt with a numbered default/herdr/custom menu: the herdr row only
-// appears when herdr.Detect reports Installed, in which case it stores
-// "<herdr worktrees.directory>/{repo}/{slug}". Choosing "custom" falls
-// through to the original free-text ask, pre-filled with current. A blank
+// prompt with a numbered default/herdr-tui/herdr-app/custom menu: the
+// herdr-tui row only appears when herdr.Detect reports the TUI installed,
+// and the herdr-app row only when herdr.DetectApp reports the desktop app
+// installed; each stores "<its worktrees.directory>/{repo}/{slug}".
+// Choosing "custom" falls through to the original free-text ask,
+// pre-filled with current. A blank
 // answer keeps current, matching every other section field. An invalid
 // answer re-prompts like every other menuChoice, and ErrInputClosed
 // propagates unchanged on genuine EOF.
@@ -43,23 +45,27 @@ func worktreePatternField(deps Deps, s *session, out io.Writer, current string) 
 		// %APPDATA%, which herdr.Detect already handles as "not found".
 		getenv = func(string) string { return "" }
 	}
-	detection := herdr.Detect(deps.LookPath, getenv, deps.Home, os.ReadFile, runtime.GOOS)
+	tui := herdr.Detect(deps.LookPath, getenv, deps.Home, os.ReadFile, runtime.GOOS)
+	app := herdr.DetectApp(deps.LookPath, deps.Home, os.ReadFile)
 
 	defaultPattern, _ := config.DefaultValue("git.worktree_pattern")
 	options := []worktreePatternOption{{label: "default", pattern: defaultPattern}}
-	if detection.Installed {
-		options = append(options, worktreePatternOption{label: "herdr", pattern: herdr.Pattern(detection.WorktreesDir)})
+	if tui.Installed {
+		options = append(options, worktreePatternOption{label: "herdr-tui", pattern: herdr.Pattern(tui.WorktreesDir)})
+	}
+	if app.Installed {
+		options = append(options, worktreePatternOption{label: "herdr-app", pattern: herdr.Pattern(app.WorktreesDir)})
 	}
 
 	s.help(config.KeyHelp("git.worktree_pattern"))
 	fmt.Fprintf(out, "%s %s\n", s.st.label("Worktree path pattern"), s.st.muted("[current: "+current+"]"))
 	allowed := make([]string, 0, len(options)+1)
 	for i, opt := range options {
-		fmt.Fprintf(out, "  %d) %-8s%-30s e.g. %s\n", i+1, opt.label, opt.pattern, renderWorktreeExample(opt.pattern))
+		fmt.Fprintf(out, "  %d) %-10s%-30s e.g. %s\n", i+1, opt.label, opt.pattern, renderWorktreeExample(opt.pattern))
 		allowed = append(allowed, strconv.Itoa(i+1))
 	}
 	customChoice := strconv.Itoa(len(options) + 1)
-	fmt.Fprintf(out, "  %s) custom   enter a pattern using {repo}, {slug} (also {branch}, {prefix}, {id})\n", customChoice)
+	fmt.Fprintf(out, "  %s) custom    enter a pattern using {repo}, {slug} (also {branch}, {prefix}, {id})\n", customChoice)
 	allowed = append(allowed, customChoice)
 
 	choice, chosen, err := s.menuChoice(fmt.Sprintf("Choice [1-%s, blank keeps current]:", customChoice), allowed)

@@ -1,8 +1,8 @@
-// Package herdr detects a local herdr (https://herdr.dev-style worktree
-// manager) installation and resolves the worktree root it is configured
-// to use, so NERV can offer it as a "git.worktree_pattern" menu option and
-// reuse it instead of asking the user to retype a directory herdr already
-// knows about.
+// Package herdr detects local herdr installations (the herdr TUI and the
+// herdr-app desktop app, each with its own config file) and resolves the
+// worktree root each is configured to use, so NERV can offer them as
+// "git.worktree_pattern" menu options and reuse them instead of asking the
+// user to retype a directory herdr already knows about.
 //
 // This package never touches the real filesystem or PATH itself: every
 // effect (LookPath, Getenv, ReadFile) is injected, so callers can fake
@@ -12,11 +12,15 @@ package herdr
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"strings"
 )
 
-// executableName is the herdr binary name looked up on PATH.
+// executableName is the herdr TUI binary name looked up on PATH.
 const executableName = "herdr"
+
+// appExecutableName is the herdr-app desktop binary name looked up on PATH.
+const appExecutableName = "herdr-app"
 
 // defaultWorktreesDirPattern is herdr's own built-in default for
 // [worktrees] directory, used when herdr is installed but its config file
@@ -50,6 +54,27 @@ func Detect(lookPath func(string) (string, error), getenv func(string) string, h
 	dir := expandHome(defaultWorktreesDirPattern, home)
 	if data, err := readFile(configPath(getenv, home, goos)); err == nil {
 		if value, ok := parseWorktreesDirectory(data); ok {
+			dir = expandHome(value, home)
+		}
+	}
+	return Detection{Installed: true, WorktreesDir: dir}
+}
+
+// DetectApp probes for a local herdr-app installation the same way Detect
+// probes for the TUI: not on PATH means Installed is false. Installed
+// means WorktreesDir resolves from herdr-app's own settings.json
+// ("<home>/.config/herdr-app/settings.json" on every OS, key
+// `worktrees.directory`), falling back to the same ~/.herdr/worktrees
+// default herdr-app uses when the file is missing, unreadable, not JSON,
+// or the key is absent, blank, or not a string.
+func DetectApp(lookPath func(string) (string, error), home string, readFile func(string) ([]byte, error)) Detection {
+	if _, err := lookPath(appExecutableName); err != nil {
+		return Detection{}
+	}
+
+	dir := expandHome(defaultWorktreesDirPattern, home)
+	if data, err := readFile(appSettingsPath(home)); err == nil {
+		if value, ok := parseAppWorktreesDirectory(data); ok {
 			dir = expandHome(value, home)
 		}
 	}
@@ -98,6 +123,32 @@ func configPath(getenv func(string) string, home, goos string) string {
 		return appData + `\herdr\config.toml`
 	}
 	return strings.TrimRight(home, "/") + "/.config/herdr/config.toml"
+}
+
+// appSettingsPath resolves herdr-app's settings.json location: herdr-app
+// keeps its home under "<home>/.config/herdr-app" on every OS, Windows
+// included.
+func appSettingsPath(home string) string {
+	return strings.TrimRight(home, `/\`) + "/.config/herdr-app/settings.json"
+}
+
+// parseAppWorktreesDirectory reads `worktrees.directory` from herdr-app's
+// settings.json. ok is false when data is not JSON or the key is absent,
+// blank, or not a string.
+func parseAppWorktreesDirectory(data []byte) (value string, ok bool) {
+	var settings struct {
+		Worktrees struct {
+			Directory any `json:"directory"`
+		} `json:"worktrees"`
+	}
+	if err := json.Unmarshal(data, &settings); err != nil {
+		return "", false
+	}
+	directory, isString := settings.Worktrees.Directory.(string)
+	if !isString || strings.TrimSpace(directory) == "" {
+		return "", false
+	}
+	return directory, true
 }
 
 // parseWorktreesDirectory does a minimal TOML section/key scan of data,
