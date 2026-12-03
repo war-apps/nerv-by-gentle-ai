@@ -70,17 +70,18 @@ const SupportedMajor = 5
 // against.
 const TestedVersion = "5.1.0"
 
-// UpgradeHint is the explicit upgrade command for a gentle-ai older than
-// SupportedMajor, or "" for any other version. `gentle-ai upgrade` cannot
-// cross a major version on go installs (go install of the old module path
-// stays on its own major), so the hint names the new module path.
+// UpgradeHint is the manual upgrade command for a gentle-ai older than
+// SupportedMajor, or "" for any other version. nerv install and nerv
+// upgrade already try `gentle-ai upgrade gentle-ai` across majors; the
+// hint is the fallback when gentle-ai is still on the older major after
+// that (a failed upgrade, or a gentle-ai too old to derive the new module
+// path), so it names the new module path explicitly.
 func UpgradeHint(version string) string {
 	major := Major(version)
 	if major == 0 || major >= SupportedMajor {
 		return ""
 	}
-	return fmt.Sprintf("  Upgrade: go install github.com/gentleman-programming/gentle-ai/v%d/cmd/gentle-ai@latest (or: brew upgrade gentle-ai), then: gentle-ai sync.\n"+
-		"  Note: `gentle-ai upgrade` from %d.x cannot reach %d.x on go installs.", SupportedMajor, major, SupportedMajor)
+	return fmt.Sprintf("  Upgrade: go install github.com/gentleman-programming/gentle-ai/v%d/cmd/gentle-ai@latest (or: brew upgrade gentle-ai), then: gentle-ai sync.", SupportedMajor)
 }
 
 // Major is the major version of a version such as "4.2.0" or "v4.2.0";

@@ -122,13 +122,12 @@ on the old file.
 ## Requirements
 
 - **gentle-ai 5.x** — major version 5 is required; minor and
-  patch are free. Tested against 5.1.0. Within 5.x, `nerv install` and
-  `nerv upgrade` keep gentle-ai on its newest 5.x release automatically
-  (`gentle-ai upgrade gentle-ai`, then `gentle-ai sync`); on 4.x or
-  older, upgrade by hand with
+  patch are free. Tested against 5.1.0. `nerv install` and `nerv upgrade`
+  keep gentle-ai on its newest 5.x release automatically, and bring a
+  4.x gentle-ai up to it (`gentle-ai upgrade gentle-ai`, then
+  `gentle-ai sync`). If that upgrade fails, upgrade by hand with
   `go install github.com/gentleman-programming/gentle-ai/v5/cmd/gentle-ai@latest`
-  or `brew upgrade gentle-ai`, then `gentle-ai sync` (`gentle-ai upgrade`
-  from 4.x cannot reach 5.x on go installs).
+  or `brew upgrade gentle-ai`, then `gentle-ai sync`.
 - Claude Code with plugin marketplaces support (2.1+).
 - git — required to use NERV in a repository (`nerv configure
   --init-repo`, the wizard's repository step, `nerv doctor`, and the
@@ -212,7 +211,8 @@ Problems? See [docs/troubleshooting.md](docs/troubleshooting.md) and run
 ### What `nerv install` does
 
 1. Upgrades gentle-ai to its newest 5.x release when it is on PATH at
-   5.x and that release is newer (`gentle-ai upgrade gentle-ai`, then
+   5.x and that release is newer, or at an older major such as 4.x
+   (`gentle-ai upgrade gentle-ai`, then
    `gentle-ai sync`), before laying NERV's own files over it below. A
    newer major version is reported and left alone; a failed release
    lookup or upgrade is only a warning (install continues with the
@@ -260,8 +260,8 @@ follow a pre-release channel): it downloads the newest release, verifies
 its checksum, replaces the binary (on Windows, by renaming the running
 `nerv.exe` aside to `nerv.exe.old` first, since Windows refuses to replace
 it in place — a stale `.old` from an earlier upgrade is cleaned up on the
-next run), upgrades gentle-ai if a newer 5.x release exists (never to a
-new major version), then runs the new binary's `nerv install`. Even when
+next run), upgrades gentle-ai if a newer 5.x release exists, from 5.x or
+an older major (never to a new major version), then runs the new binary's `nerv install`. Even when
 the binary cannot be replaced or the download/checksum fails, gentle-ai
 still gets its upgrade attempt and `nerv install` still runs with the
 running executable, so NERV's files stay laid over gentle-ai's; `nerv
