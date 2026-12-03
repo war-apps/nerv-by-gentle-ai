@@ -111,11 +111,11 @@ func (d *doctorRun) machine() {
 	pre := gentleai.CheckPreflight(d.ctx, d.opts.Runner)
 	switch {
 	case !pre.Found:
-		d.add("gentle-ai", doctor.Fail, "not found on PATH", "Install gentle-ai 4.x (https://github.com/Gentleman-Programming/gentle-ai)")
+		d.add("gentle-ai", doctor.Fail, "not found on PATH", installGentleAIStep)
 	case pre.Version == "":
 		d.add("gentle-ai", doctor.Warn, "found, but gentle-ai --version printed no version", "Check that gentle-ai --version works")
 	case !pre.OK:
-		d.add("gentle-ai", doctor.Fail, pre.Version+": NERV needs gentle-ai 4.x", "Install gentle-ai 4.x (https://github.com/Gentleman-Programming/gentle-ai)")
+		d.add("gentle-ai", doctor.Fail, fmt.Sprintf("%s: NERV needs gentle-ai %d.x", pre.Version, gentleai.SupportedMajor), installGentleAIStep)
 	default:
 		d.add("gentle-ai", doctor.OK, pre.Version, "")
 	}
@@ -412,3 +412,7 @@ func isFile(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()
 }
+
+// installGentleAIStep is doctor's next step for a missing or unsupported
+// gentle-ai.
+var installGentleAIStep = fmt.Sprintf("Install gentle-ai %d.x (https://github.com/Gentleman-Programming/gentle-ai)", gentleai.SupportedMajor)

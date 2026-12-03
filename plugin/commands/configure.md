@@ -90,7 +90,7 @@ changes confirmed — never more.
      `from_phase` first, and suggest nothing when it is empty. Neither
      changes resolution. A `from:`
      phase is a key of `claude_phase_assignments` in `~/.gentle-ai/state.json`
-     that still has an agent in gentle-ai 4.x (`jd-judge-a`, `jd-judge-b`,
+     that still has an agent in gentle-ai 5.x (`jd-judge-a`, `jd-judge-b`,
      `jd-fix-agent`); only melchior (`jd-judge-b`) and balthasar (`jd-judge-a`)
      have a `from_phase`.
      The pilots claim `jd-fix-agent` because fixes route through the owning

@@ -41,7 +41,7 @@ func newDoctorWorld(t *testing.T) *doctorWorld {
 	w.runner = &runnertest.FakeRunner{
 		Default: runnertest.Response{ExitCode: 1},
 		Responses: map[string]runnertest.Response{
-			"gentle-ai --version":                                                {Stdout: "gentle-ai 4.2.0\n"},
+			"gentle-ai --version":                                                {Stdout: "gentle-ai 5.0.0\n"},
 			"git -C . rev-parse --show-toplevel":                                 {Stdout: w.top + "\n"},
 			"git -C " + w.top + " remote get-url origin":                         {Stdout: "git@github.com:acme/widgets.git\n"},
 			"git -C " + w.top + " rev-parse --verify --quiet refs/heads/develop": {Stdout: "0123abcd\n"},
@@ -120,7 +120,7 @@ func TestDoctor_ListsTheStepsFailuresFirst(t *testing.T) {
 		"  [xx]  gentle-ai    not found on PATH\n",
 		"  [!!]  base branch  develop does not exist\n",
 		": not ready\n",
-		"Next steps:\n  1. Install gentle-ai 4.x (https://github.com/Gentleman-Programming/gentle-ai)\n  2. Create the develop branch, or set git.base_branch in .ai-workflow/config.yaml\n")
+		"Next steps:\n  1. Install gentle-ai 5.x (https://github.com/Gentleman-Programming/gentle-ai)\n  2. Create the develop branch, or set git.base_branch in .ai-workflow/config.yaml\n")
 	if treeHash(t, w.top) != before {
 		t.Error("nerv doctor changed the repository")
 	}
