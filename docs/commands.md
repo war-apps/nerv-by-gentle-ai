@@ -81,7 +81,7 @@ isn't taking effect.
 | `nerv version` | Print the binary and plugin versions |
 | `nerv migrate` | Move a repository (and, with `--user`, the user configuration) from nerv 4.2.0 or 5.0.0-alpha.1 |
 | `nerv doctor` | Check that NERV is in order on this machine and in the repository, and list the steps to take |
-| `nerv upgrade` | Replace the nerv binary with the newest release (`--alpha`, `--rc`), upgrade gentle-ai within its 4.x major version, then run nerv's install — gentle-ai still gets upgraded and install still runs, with the running executable, when nerv itself cannot be replaced |
+| `nerv upgrade` | Replace the nerv binary with the newest release (`--alpha`, `--rc`), upgrade gentle-ai within its 5.x major version, then run nerv's install — gentle-ai still gets upgraded and install still runs, with the running executable, when nerv itself cannot be replaced |
 | `nerv configure` | Configure NERV non-interactively (or run the wizard) |
 | `nerv install` | Install NERV (plugin, cache, skills, Engram KB) |
 | `nerv uninstall` | Uninstall NERV |
@@ -241,7 +241,7 @@ nerv migrate --user --install
 
 Checks that everything NERV needs is in order and changes nothing:
 
-- on this machine: gentle-ai 4.x, Claude Code and engram on the PATH, the
+- on this machine: gentle-ai 5.x, Claude Code and engram on the PATH, the
   NERV plugin installed, enabled and at this binary's version, its skills,
   and the user configuration (a warning names its `tasks:`, `release:` and
   `deploy:` keys that no longer apply, with `nerv migrate --user` as the
@@ -298,13 +298,16 @@ newer stable one exists. Then it runs the new binary's `nerv install`
 (`nerv install --no-configure` without an interactive terminal) and exits
 with its exit code.
 
-Before that install, it upgrades gentle-ai when it is on PATH at 4.x and
-its newest GitHub release is newer and still 4.x, the major version NERV
+Before that install, it upgrades gentle-ai when it is on PATH at 5.x and
+its newest GitHub release is newer and still 5.x, the major version NERV
 supports: it runs `gentle-ai upgrade gentle-ai`, then `gentle-ai sync`.
 `gentle-ai upgrade` always installs the newest release, so when that
-release is a new major version (5.x) nerv upgrade says so and leaves
-gentle-ai as it is; a gentle-ai that is missing or not 4.x is not touched
-either. After a gentle-ai upgrade, `nerv install` runs even when nerv was
+release is a new major version (6.x) nerv upgrade says so and leaves
+gentle-ai as it is; a gentle-ai that is missing or not 5.x is not touched
+either, and an older major (4.x) gets the explicit
+`go install github.com/gentleman-programming/gentle-ai/v5/cmd/gentle-ai@latest`
+command instead, since `gentle-ai upgrade` cannot cross a major version on
+go installs. After a gentle-ai upgrade, `nerv install` runs even when nerv was
 already up to date, to lay NERV over the files `gentle-ai sync` rewrote. A
 failed gentle-ai upgrade is reported, the rest of the upgrade still runs,
 and the exit code is 1.
@@ -343,8 +346,8 @@ it, so it is asked once.
 
 ### nerv install
 
-Before any of that, when gentle-ai is on PATH and already 4.x, it
-upgrades gentle-ai to its newest 4.x release the same way `nerv upgrade`
+Before any of that, when gentle-ai is on PATH and already 5.x, it
+upgrades gentle-ai to its newest 5.x release the same way `nerv upgrade`
 does (`gentle-ai upgrade gentle-ai`, then `gentle-ai sync`), so NERV's own
 files below get laid over the newest gentle-ai; a newer major version is
 reported and left alone, and a failed release lookup or upgrade is only a
@@ -413,7 +416,7 @@ environment variables, `%LOCALAPPDATA%\nerv\bin` as the default
 Usage: nerv install [flags]
 
 Flags:
-  --require-gentle-ai   Fail (exit 1) when gentle-ai is missing or not 4.x
+  --require-gentle-ai   Fail (exit 1) when gentle-ai is missing or not 5.x
   --no-skills           Skip installing skills
   --no-configure        Skip the closing wizard/hint entirely
   --tools <names>       Comma-separated NERV-ecosystem tools to install (such as

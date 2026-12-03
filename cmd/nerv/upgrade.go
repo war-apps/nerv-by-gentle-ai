@@ -41,8 +41,10 @@ binary in place; a failed download or checksum leaves the current binary
 untouched. Already on the newest release (or newer), it changes nothing.
 
 It also upgrades gentle-ai (gentle-ai upgrade gentle-ai, then gentle-ai
-sync) when gentle-ai's newest release is newer and still 4.x, the major
+sync) when gentle-ai's newest release is newer and still 5.x, the major
 version NERV supports; a new major version is reported, never installed.
+An older gentle-ai major is not upgraded across majors: the nerv install
+that follows prints the explicit command to install 5.x instead.
 
 Install still runs, with the running executable, even when nerv itself
 was up to date (gentle-ai sync rewrote NERV's managed files) or could not
@@ -183,6 +185,8 @@ func upgradeGentleAI(ctx context.Context, stdout, stderr io.Writer, opts options
 		return false, nil
 	case !pre.OK:
 		fmt.Fprintf(stdout, "gentle-ai %s is not %d.x, the major version NERV supports; not upgrading it. Install gentle-ai %d.x: %s\n", pre.Version, gentleai.SupportedMajor, gentleai.SupportedMajor, gentleAIURL)
+		// The explicit upgrade command for an older major is printed once,
+		// by the gentle-ai preflight of the nerv install that follows.
 		return false, nil
 	}
 

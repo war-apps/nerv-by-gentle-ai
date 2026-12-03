@@ -22,7 +22,7 @@ import (
 func baseInstallRunner() *runnertest.FakeRunner {
 	return &runnertest.FakeRunner{
 		Responses: map[string]runnertest.Response{
-			"gentle-ai --version":               {Stdout: "gentle-ai version 4.0.0\n", ExitCode: 0},
+			"gentle-ai --version":               {Stdout: "gentle-ai version 5.0.0\n", ExitCode: 0},
 			"claude plugin uninstall nerv@nerv": {Stdout: "uninstalled\n", ExitCode: 0},
 			"claude plugin install nerv@nerv":   {Stdout: "installed\n", ExitCode: 0},
 			"engram projects list":              {Stdout: "nerv\n", ExitCode: 0},
@@ -377,8 +377,8 @@ func TestRunInstall_UpgradesGentleAIBeforeLayingFiles(t *testing.T) {
 	seedInstalledPluginsForCLI(t, home)
 	var stdout, stderr bytes.Buffer
 	opts := testOptions(home)
-	opts.Runner = baseInstallRunner() // gentle-ai --version -> 4.0.0
-	srv := gentleAIReleaseServer(t, "v4.3.0")
+	opts.Runner = baseInstallRunner() // gentle-ai --version -> 5.0.0
+	srv := gentleAIReleaseServer(t, "v5.1.0")
 	opts.HTTPClient = srv.Client()
 	opts.GentleAIAPIBase = srv.URL
 	runBinary, gentleCalls := gentleAIRunBinaryRecorder()
@@ -394,7 +394,7 @@ func TestRunInstall_UpgradesGentleAIBeforeLayingFiles(t *testing.T) {
 		t.Errorf("gentle-ai runs = %v, want %v", *gentleCalls, want)
 	}
 	out := stdout.String()
-	gi := strings.Index(out, "Upgrading gentle-ai to v4.3.0")
+	gi := strings.Index(out, "Upgrading gentle-ai to v5.1.0")
 	pi := strings.Index(out, "Plugin materialized")
 	if gi < 0 || pi < 0 || gi > pi {
 		t.Errorf("gentle-ai was not upgraded before materializing NERV's files:\n%s", out)
@@ -429,8 +429,8 @@ func TestRunInstall_GentleAINewMajor_NotUpgraded(t *testing.T) {
 	seedInstalledPluginsForCLI(t, home)
 	var stdout, stderr bytes.Buffer
 	opts := testOptions(home)
-	opts.Runner = baseInstallRunner() // 4.0.0
-	srv := gentleAIReleaseServer(t, "v5.0.0")
+	opts.Runner = baseInstallRunner() // 5.0.0
+	srv := gentleAIReleaseServer(t, "v6.0.0")
 	opts.HTTPClient = srv.Client()
 	opts.GentleAIAPIBase = srv.URL
 	runBinary, gentleCalls := gentleAIRunBinaryRecorder()
@@ -449,6 +449,35 @@ func TestRunInstall_GentleAINewMajor_NotUpgraded(t *testing.T) {
 	}
 }
 
+// An older gentle-ai major gets the explicit v5 upgrade command exactly
+// once: the gentle-ai upgrade step skips it and the preflight prints it.
+func TestRunInstall_GentleAIOlderMajor_HintPrintedOnce(t *testing.T) {
+	home := t.TempDir()
+	seedInstalledPluginsForCLI(t, home)
+	var stdout, stderr bytes.Buffer
+	opts := testOptions(home)
+	opts.Runner = baseInstallRunner()
+	opts.Runner.(*runnertest.FakeRunner).Responses["gentle-ai --version"] = runnertest.Response{Stdout: "gentle-ai version 4.6.0\n"}
+	srv := gentleAIReleaseServer(t, "v5.1.0")
+	opts.HTTPClient = srv.Client()
+	opts.GentleAIAPIBase = srv.URL
+	runBinary, gentleCalls := gentleAIRunBinaryRecorder()
+	opts.RunBinary = runBinary
+
+	code := run([]string{"install", "--no-skills", "--no-configure"}, &stdout, &stderr, opts)
+
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0; stdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
+	}
+	if len(*gentleCalls) != 0 {
+		t.Errorf("gentle-ai runs = %v, want none", *gentleCalls)
+	}
+	hint := "go install github.com/gentleman-programming/gentle-ai/v5/cmd/gentle-ai@latest"
+	if got := strings.Count(stdout.String(), hint); got != 1 {
+		t.Errorf("hint printed %d times, want 1:\n%s", got, stdout.String())
+	}
+}
+
 // S5: the install nerv upgrade launches passes --skip-gentle-ai-upgrade,
 // since upgradeGentleAI already ran once for that upgrade; this is the
 // mechanism that keeps gentle-ai from being upgraded twice.
@@ -458,7 +487,7 @@ func TestRunInstall_SkipGentleAIUpgradeFlag_DoesNotUpgrade(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	opts := testOptions(home)
 	opts.Runner = baseInstallRunner()
-	srv := gentleAIReleaseServer(t, "v4.3.0")
+	srv := gentleAIReleaseServer(t, "v5.1.0")
 	opts.HTTPClient = srv.Client()
 	opts.GentleAIAPIBase = srv.URL
 	runBinary, gentleCalls := gentleAIRunBinaryRecorder()

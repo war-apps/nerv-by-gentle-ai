@@ -1,7 +1,7 @@
 # Nerv by Gentle-AI
 
 <p align="center">
-  <a href="https://github.com/Gentleman-Programming/gentle-ai"><img alt="gentle-ai 4.x" src="https://img.shields.io/badge/gentle--ai-4.x-6f42c1?style=for-the-badge"></a>
+  <a href="https://github.com/Gentleman-Programming/gentle-ai"><img alt="gentle-ai 5.x" src="https://img.shields.io/badge/gentle--ai-5.x-6f42c1?style=for-the-badge"></a>
   <a href="https://code.claude.com/docs"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude_Code-plugin-d97757?style=for-the-badge&logo=anthropic&logoColor=white"></a>
   <a href="https://go.dev/"><img alt="Go CLI" src="https://img.shields.io/badge/Go-CLI-00ADD8?style=for-the-badge&logo=go&logoColor=white"></a>
   <a href="https://www.gnu.org/software/bash/"><img alt="Bash hooks" src="https://img.shields.io/badge/Bash-hooks-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white"></a>
@@ -121,14 +121,14 @@ on the old file.
 
 ## Requirements
 
-- **gentle-ai 4.x** — major version 4 is required; minor and
-  patch are free. Tested against 4.6.0. Within 4.x, `nerv install` and
-  `nerv upgrade` keep gentle-ai on its newest 4.x release automatically
-  (`gentle-ai upgrade gentle-ai`, then `gentle-ai sync`); on 3.x, upgrade
-  by hand with
-  `go install github.com/gentleman-programming/gentle-ai/v4/cmd/gentle-ai@latest`
+- **gentle-ai 5.x** — major version 5 is required; minor and
+  patch are free. Tested against 5.1.0. Within 5.x, `nerv install` and
+  `nerv upgrade` keep gentle-ai on its newest 5.x release automatically
+  (`gentle-ai upgrade gentle-ai`, then `gentle-ai sync`); on 4.x or
+  older, upgrade by hand with
+  `go install github.com/gentleman-programming/gentle-ai/v5/cmd/gentle-ai@latest`
   or `brew upgrade gentle-ai`, then `gentle-ai sync` (`gentle-ai upgrade`
-  from 3.x cannot reach 4.x on go installs).
+  from 4.x cannot reach 5.x on go installs).
 - Claude Code with plugin marketplaces support (2.1+).
 - git — required to use NERV in a repository (`nerv configure
   --init-repo`, the wizard's repository step, `nerv doctor`, and the
@@ -211,8 +211,8 @@ Problems? See [docs/troubleshooting.md](docs/troubleshooting.md) and run
 
 ### What `nerv install` does
 
-1. Upgrades gentle-ai to its newest 4.x release when it is on PATH at
-   4.x and that release is newer (`gentle-ai upgrade gentle-ai`, then
+1. Upgrades gentle-ai to its newest 5.x release when it is on PATH at
+   5.x and that release is newer (`gentle-ai upgrade gentle-ai`, then
    `gentle-ai sync`), before laying NERV's own files over it below. A
    newer major version is reported and left alone; a failed release
    lookup or upgrade is only a warning (install continues with the
@@ -220,7 +220,8 @@ Problems? See [docs/troubleshooting.md](docs/troubleshooting.md) and run
 2. Offers the NERV-ecosystem tools (`nerv-task`, `nerv-release`): on a
    terminal each tool's state is shown and confirmed one by one, and a
    confirmed tool's install script (`install.sh`/`install.ps1`) runs.
-3. Runs a gentle-ai preflight check (warns if missing or not 4.x; refuses
+3. Runs a gentle-ai preflight check (warns if missing or not 5.x, with the upgrade command for an older
+   major; refuses
    with `--require-gentle-ai`).
 4. Materializes the embedded core plugin under `~/.nerv/marketplace`.
 5. Registers that directory marketplace in Claude Code's `settings.json`,
@@ -248,7 +249,7 @@ Problems? See [docs/troubleshooting.md](docs/troubleshooting.md) and run
 
 Flags: `--no-configure` (skip the closing wizard/hint entirely),
 `--no-skills` (skip installing skills), `--require-gentle-ai` (fail with
-exit 1 when gentle-ai is missing or not 4.x), `--tools <names>` (install
+exit 1 when gentle-ai is missing or not 5.x), `--tools <names>` (install
 the named NERV-ecosystem tools, such as `nerv-task,nerv-release`, without
 asking) and `--no-tools` (skip the tools step).
 
@@ -259,7 +260,7 @@ follow a pre-release channel): it downloads the newest release, verifies
 its checksum, replaces the binary (on Windows, by renaming the running
 `nerv.exe` aside to `nerv.exe.old` first, since Windows refuses to replace
 it in place — a stale `.old` from an earlier upgrade is cleaned up on the
-next run), upgrades gentle-ai if a newer 4.x release exists (never to a
+next run), upgrades gentle-ai if a newer 5.x release exists (never to a
 new major version), then runs the new binary's `nerv install`. Even when
 the binary cannot be replaced or the download/checksum fails, gentle-ai
 still gets its upgrade attempt and `nerv install` still runs with the
@@ -379,7 +380,7 @@ documents (`odd/tasks/{feature}.md`), which the orchestrator creates for
 FULL runs.
 
 Outside the wizard, the plugin stays self-contained apart from these
-requirements: **gentle-ai 4.x** installed and configured (`gentle-ai
+requirements: **gentle-ai 5.x** installed and configured (`gentle-ai
 install`), **Claude Code**, and **Engram** (optional — used for
 the shared `nerv` knowledge base and per-repo memory detection).
 

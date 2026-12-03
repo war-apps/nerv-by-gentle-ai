@@ -136,9 +136,9 @@ func printPrerequisites(ctx context.Context, deps Deps, out io.Writer, st style)
 	case prereq.GentleAI.Found && prereq.GentleAI.OK:
 		fmt.Fprintf(out, "gentle-ai      : %s (OK)\n", prereq.GentleAI.Version)
 	case prereq.GentleAI.Found && prereq.GentleAI.Version != "":
-		fmt.Fprintf(out, "gentle-ai      : %s (WARNING: NERV requires gentle-ai 4.x)\n", prereq.GentleAI.Version)
+		fmt.Fprintf(out, "gentle-ai      : %s (WARNING: NERV requires gentle-ai %d.x)\n", prereq.GentleAI.Version, gentleai.SupportedMajor)
 	default:
-		fmt.Fprintln(out, "gentle-ai      : NOT FOUND on PATH (NERV requires gentle-ai 4.x)")
+		fmt.Fprintf(out, "gentle-ai      : NOT FOUND on PATH (NERV requires gentle-ai %d.x)\n", gentleai.SupportedMajor)
 	}
 
 	fmt.Fprintf(out, "engram         : %s\n", toolLine(prereq.Engram.Found, "found on PATH (optional)", "not found on PATH (optional)"))
