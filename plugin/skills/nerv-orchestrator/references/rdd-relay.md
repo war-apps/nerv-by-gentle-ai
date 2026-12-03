@@ -29,7 +29,7 @@ folder the run has not committed yet (`odd/tasks/{feature}.md`,
 `odd/{feature}/`; see `artifacts.commit` in `delivery.md`) — trip it on
 every run.
 Ikari excludes them itself and never asks the user to edit
-`.git/info/exclude`. gentle-ai 4.x has no per-path exclude flag: the scope
+`.git/info/exclude`. gentle-ai 5.x has no per-path exclude flag: the scope
 is all-or-declared, so Ikari declares it:
 
 1. Run the read-only status command the refusal names, `gentle-ai review

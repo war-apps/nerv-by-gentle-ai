@@ -22,12 +22,12 @@ short and imperative — this is a status check, not a narrative.
    (`with-change` | `at-close` | `never`; built-in default `at-close` when neither file sets it).
 
 3. **gentle-ai version check.** Run `gentle-ai --version` and parse the
-   first token as `MAJOR.MINOR.PATCH` (e.g. `4.0.0`). Compare against the
-   version this NERV release was tested against — `4.6.0`, as stated in
-   this plugin's `README.md`. Print both versions.
-   - Major `!= 4`: print "NERV requires gentle-ai 4.x; found X.Y.Z" and
+   first token as `MAJOR.MINOR.PATCH` (e.g. `5.1.0`). Compare against the
+   version this NERV release was tested against — `5.1.0` (the
+   repository README's Requirements). Print both versions.
+   - Major `!= 5`: print "NERV requires gentle-ai 5.x; found X.Y.Z" and
      mark status degraded.
-   - Major `== 4` but minor/patch differ from `4.0.0`: print an
+   - Major `== 5` but minor/patch differ from `5.1.0`: print an
      informational note only.
    Never block on either case.
 

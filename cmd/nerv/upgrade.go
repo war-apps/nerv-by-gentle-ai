@@ -41,8 +41,10 @@ binary in place; a failed download or checksum leaves the current binary
 untouched. Already on the newest release (or newer), it changes nothing.
 
 It also upgrades gentle-ai (gentle-ai upgrade gentle-ai, then gentle-ai
-sync) when gentle-ai's newest release is newer and still 4.x, the major
-version NERV supports; a new major version is reported, never installed.
+sync) when gentle-ai's newest release is 5.x, the major version NERV
+supports, and newer than the installed one; an older gentle-ai major
+(4.x) is upgraded to it the same way. A new major version is reported,
+never installed.
 
 Install still runs, with the running executable, even when nerv itself
 was up to date (gentle-ai sync rewrote NERV's managed files) or could not
@@ -168,10 +170,12 @@ func runUpgrade(args []string, stdout, stderr io.Writer, opts options) int {
 }
 
 // upgradeGentleAI upgrades gentle-ai with "gentle-ai upgrade gentle-ai",
-// then runs "gentle-ai sync", when its newest release is newer than the
-// installed one and of the major version NERV supports; it reports whether
-// it did. gentle-ai upgrade installs the newest release, whatever its
-// major version, so a newer major is never upgraded to.
+// then runs "gentle-ai sync", when its newest release is of the major
+// version NERV supports and either newer than the installed one or the
+// installed one is of an older major; it reports whether it did. gentle-ai
+// upgrade installs the newest release, whatever its major version, so a
+// newer major is never upgraded to, and an installed newer major is left
+// alone.
 func upgradeGentleAI(ctx context.Context, stdout, stderr io.Writer, opts options) (bool, error) {
 	pre := gentleai.CheckPreflight(ctx, opts.Runner)
 	switch {
@@ -181,10 +185,12 @@ func upgradeGentleAI(ctx context.Context, stdout, stderr io.Writer, opts options
 	case pre.Version == "":
 		fmt.Fprintln(stdout, "gentle-ai --version printed no version; not upgrading it.")
 		return false, nil
-	case !pre.OK:
+	case gentleai.Major(pre.Version) > gentleai.SupportedMajor:
 		fmt.Fprintf(stdout, "gentle-ai %s is not %d.x, the major version NERV supports; not upgrading it. Install gentle-ai %d.x: %s\n", pre.Version, gentleai.SupportedMajor, gentleai.SupportedMajor, gentleAIURL)
 		return false, nil
 	}
+	// An older major is upgraded across majors: gentle-ai upgrade derives
+	// the target's module path (/vN) from the version it installs.
 
 	client := newUpgradeClient(opts)
 	client.APIBase = opts.GentleAIAPIBase
@@ -200,7 +206,7 @@ func upgradeGentleAI(ctx context.Context, stdout, stderr io.Writer, opts options
 		fmt.Fprintf(stdout, "gentle-ai %s is a new major version: NERV %s supports gentle-ai %d.x, so gentle-ai stays on %s.\n", latest, version.Binary, gentleai.SupportedMajor, pre.Version)
 		return false, nil
 	}
-	if !selfupgrade.IsNewer(latest, pre.Version) {
+	if pre.OK && !selfupgrade.IsNewer(latest, pre.Version) {
 		fmt.Fprintf(stdout, "gentle-ai %s is up to date.\n", pre.Version)
 		return false, nil
 	}
@@ -220,6 +226,13 @@ func upgradeGentleAI(ctx context.Context, stdout, stderr io.Writer, opts options
 		}
 		if code != 0 {
 			return i > 0, fmt.Errorf("gentle-ai %s exited %d", strings.Join(args, " "), code)
+		}
+		// gentle-ai upgrade exits 0 when it only prints manual steps; sync
+		// would then run the old binary, so check the version reached.
+		if i == 0 && !pre.OK {
+			if after := gentleai.CheckPreflight(ctx, opts.Runner); !after.OK {
+				return false, fmt.Errorf("gentle-ai is still %s after gentle-ai upgrade gentle-ai; not running gentle-ai sync", after.Version)
+			}
 		}
 	}
 	return true, nil

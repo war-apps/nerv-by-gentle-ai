@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-03
+
+NERV now requires gentle-ai 5.x (tested against 5.1.0). Nothing to do by
+hand: `nerv upgrade` and `nerv install` bring a 4.x gentle-ai up to the
+newest 5.x release (`gentle-ai upgrade gentle-ai`, then `gentle-ai sync`).
+If that upgrade does not take, `nerv install` prints the manual command
+(`go install github.com/gentleman-programming/gentle-ai/v5/cmd/gentle-ai@latest`
+or `brew upgrade gentle-ai`, then `gentle-ai sync`). Until gentle-ai is
+5.x, `nerv doctor` fails and `--require-gentle-ai` refuses.
+
+### Breaking
+- gentle-ai: require gentle-ai 5.x (197d05f)
+
+### Added
+- gentle-ai: upgrade an older gentle-ai major to 5.x on install and upgrade (f138f46)
+
 ## [7.2.0] - 2026-12-03
 
 The `nerv configure` wizard now offers herdr-app's worktrees directory as

@@ -84,7 +84,7 @@ func seedInstalledPlugins(t *testing.T, home, cachedVersion string) {
 func baseRunner() *runnertest.FakeRunner {
 	return &runnertest.FakeRunner{
 		Responses: map[string]runnertest.Response{
-			"gentle-ai --version":               {Stdout: "gentle-ai version 4.0.0\n", ExitCode: 0},
+			"gentle-ai --version":               {Stdout: "gentle-ai version 5.0.0\n", ExitCode: 0},
 			"claude plugin uninstall nerv@nerv": {Stdout: "uninstalled\n", ExitCode: 0},
 			"claude plugin install nerv@nerv":   {Stdout: "installed\n", ExitCode: 0},
 			"engram projects list":              {Stdout: "nerv\n", ExitCode: 0},
@@ -221,9 +221,9 @@ func TestInstall_RequireGentleAI_MajorGate(t *testing.T) {
 		refused bool
 	}{
 		{"3.x refused", "3.7.0", true},
-		{"4.x passes", "4.0.0", false},
+		{"4.x refused", "4.6.0", true},
 		{"2.x refused", "2.9.0", true},
-		{"5.x refused", "5.0.0", true},
+		{"5.x passes", "5.0.0", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -246,11 +246,11 @@ func TestInstall_RequireGentleAI_MajorGate(t *testing.T) {
 			if !errors.As(err, &refusal) {
 				t.Fatalf("error = %v (%T), want *install.RefusalError for gentle-ai %s", err, err, tt.version)
 			}
-			if !strings.Contains(err.Error(), "NERV requires gentle-ai 4.x; found "+tt.version) {
-				t.Errorf("refusal %q does not state the 4.x requirement", err)
+			if !strings.Contains(err.Error(), "NERV requires gentle-ai 5.x; found "+tt.version) {
+				t.Errorf("refusal %q does not state the 5.x requirement", err)
 			}
-			if strings.Contains(err.Error(), "3.x or 4.x") {
-				t.Errorf("refusal %q still names 3.x as supported", err)
+			if strings.Contains(err.Error(), "4.x or 5.x") {
+				t.Errorf("refusal %q still names 4.x as supported", err)
 			}
 		})
 	}
@@ -259,7 +259,7 @@ func TestInstall_RequireGentleAI_MajorGate(t *testing.T) {
 func TestInstall_GentleAIVersionNote(t *testing.T) {
 	home := t.TempDir()
 	runner := baseRunner()
-	runner.Responses["gentle-ai --version"] = runnertest.Response{Stdout: "gentle-ai version 4.0.0\n"}
+	runner.Responses["gentle-ai --version"] = runnertest.Response{Stdout: "gentle-ai version 5.0.0\n"}
 	seedInstalledPlugins(t, home, pluginVersion(t))
 	var stdout bytes.Buffer
 	deps := install.Deps{Home: home, FS: nerv.PluginFS(), Runner: runner, Now: fixedNow, LookPath: lookPathAll, Stdout: &stdout}
@@ -267,7 +267,7 @@ func TestInstall_GentleAIVersionNote(t *testing.T) {
 	if err := install.Install(context.Background(), deps, install.Options{RequireGentleAI: true, NoSkills: true}); err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
-	if !strings.Contains(stdout.String(), "gentle-ai version : 4.0.0 (tested against 4.6.0)") {
+	if !strings.Contains(stdout.String(), "gentle-ai version : 5.0.0 (tested against 5.1.0)") {
 		t.Errorf("output lacks the tested-against line:\n%s", stdout.String())
 	}
 	if strings.Contains(stdout.String(), "in progress") {
@@ -275,21 +275,47 @@ func TestInstall_GentleAIVersionNote(t *testing.T) {
 	}
 }
 
-func TestInstall_GentleAI3x_UpgradeHint(t *testing.T) {
-	home := t.TempDir()
-	runner := baseRunner()
-	runner.Responses["gentle-ai --version"] = runnertest.Response{Stdout: "gentle-ai version 3.7.0\n"}
-	seedInstalledPlugins(t, home, pluginVersion(t))
-	var stdout bytes.Buffer
-	deps := install.Deps{Home: home, FS: nerv.PluginFS(), Runner: runner, Now: fixedNow, LookPath: lookPathAll, Stdout: &stdout}
-
-	if err := install.Install(context.Background(), deps, install.Options{NoSkills: true}); err != nil {
-		t.Fatalf("Install() error = %v, want a warning only", err)
+// An older gentle-ai major (4.x, 3.x) gets the explicit v5 upgrade command;
+// a newer one (6.x) does not, since installing v5 would be a downgrade.
+func TestInstall_GentleAIOlderMajor_UpgradeHint(t *testing.T) {
+	tests := []struct {
+		version  string
+		wantHint bool
+	}{
+		{"4.6.0", true},
+		{"3.7.0", true},
+		{"6.0.0", false},
 	}
-	for _, want := range []string{"NERV requires gentle-ai 4.x; found 3.7.0", "go install github.com/gentleman-programming/gentle-ai/v4/cmd/gentle-ai@latest", "brew upgrade gentle-ai", "gentle-ai sync"} {
-		if !strings.Contains(stdout.String(), want) {
-			t.Errorf("output lacks %q:\n%s", want, stdout.String())
-		}
+	for _, tt := range tests {
+		t.Run(tt.version, func(t *testing.T) {
+			home := t.TempDir()
+			runner := baseRunner()
+			runner.Responses["gentle-ai --version"] = runnertest.Response{Stdout: "gentle-ai version " + tt.version + "\n"}
+			seedInstalledPlugins(t, home, pluginVersion(t))
+			var stdout bytes.Buffer
+			deps := install.Deps{Home: home, FS: nerv.PluginFS(), Runner: runner, Now: fixedNow, LookPath: lookPathAll, Stdout: &stdout}
+
+			if err := install.Install(context.Background(), deps, install.Options{NoSkills: true}); err != nil {
+				t.Fatalf("Install() error = %v, want a warning only", err)
+			}
+			if want := "NERV requires gentle-ai 5.x; found " + tt.version; !strings.Contains(stdout.String(), want) {
+				t.Errorf("output lacks %q:\n%s", want, stdout.String())
+			}
+			hint := "go install github.com/gentleman-programming/gentle-ai/v5/cmd/gentle-ai@latest"
+			if got := strings.Contains(stdout.String(), hint); got != tt.wantHint {
+				t.Errorf("hint %q shown = %v, want %v:\n%s", hint, got, tt.wantHint, stdout.String())
+			}
+			if strings.Contains(stdout.String(), "cannot reach") {
+				t.Errorf("output still claims gentle-ai upgrade cannot cross majors:\n%s", stdout.String())
+			}
+			if tt.wantHint {
+				for _, want := range []string{"brew upgrade gentle-ai", "gentle-ai sync"} {
+					if !strings.Contains(stdout.String(), want) {
+						t.Errorf("output lacks %q:\n%s", want, stdout.String())
+					}
+				}
+			}
+		})
 	}
 }
 

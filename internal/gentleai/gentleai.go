@@ -1,4 +1,4 @@
-// Package gentleai detects the gentle-ai CLI (presence, version, the 4.x
+// Package gentleai detects the gentle-ai CLI (presence, version, the 5.x
 // preflight rule) and reads its claude_phase_assignments state, without
 // ever touching a real process or the real home directory outside a
 // caller-supplied runner.Runner / path.
@@ -22,8 +22,8 @@ import (
 // Preflight is the result of checking gentle-ai's presence and version.
 // Found means "gentle-ai --version" produced any non-blank output at all
 // — even when that output has no parseable MAJOR.MINOR.PATCH token, in
-// which case Version stays empty. OK means the parsed major version is 4
-// (NERV requires gentle-ai 4.x; tested against 4.6.0).
+// which case Version stays empty. OK means the parsed major version is
+// SupportedMajor (NERV requires gentle-ai 5.x; tested against TestedVersion).
 type Preflight struct {
 	Found   bool
 	Version string
@@ -48,7 +48,7 @@ var versionRe = regexp.MustCompile(`\d+\.\d+\.\d+`)
 
 // CheckPreflight runs "gentle-ai --version" through runner and computes
 // the Preflight result: Found, its parsed Version (when parseable), and
-// whether it satisfies NERV's 4.x requirement.
+// whether it satisfies NERV's SupportedMajor requirement.
 func CheckPreflight(ctx context.Context, runner runner.Runner) Preflight {
 	line, found := firstOutputLine(ctx, runner)
 	if !found {
@@ -64,7 +64,25 @@ func CheckPreflight(ctx context.Context, runner runner.Runner) Preflight {
 }
 
 // SupportedMajor is the gentle-ai major version NERV supports.
-const SupportedMajor = 4
+const SupportedMajor = 5
+
+// TestedVersion is the gentle-ai release this NERV release was tested
+// against.
+const TestedVersion = "5.1.0"
+
+// UpgradeHint is the manual upgrade command for a gentle-ai older than
+// SupportedMajor, or "" for any other version. nerv install and nerv
+// upgrade already try `gentle-ai upgrade gentle-ai` across majors; the
+// hint is the fallback when gentle-ai is still on the older major after
+// that (a failed upgrade, or a gentle-ai too old to derive the new module
+// path), so it names the new module path explicitly.
+func UpgradeHint(version string) string {
+	major := Major(version)
+	if major == 0 || major >= SupportedMajor {
+		return ""
+	}
+	return fmt.Sprintf("  Upgrade: go install github.com/gentleman-programming/gentle-ai/v%d/cmd/gentle-ai@latest (or: brew upgrade gentle-ai), then: gentle-ai sync.", SupportedMajor)
+}
 
 // Major is the major version of a version such as "4.2.0" or "v4.2.0";
 // 0 when it has none.

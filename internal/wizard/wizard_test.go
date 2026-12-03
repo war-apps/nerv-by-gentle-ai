@@ -1109,8 +1109,8 @@ func TestRun_Prerequisites_UnsupportedMajorWarnsAndNamesSupportedMajors(t *testi
 	var out bytes.Buffer
 	_, _ = wizard.Run(deps, strings.NewReader(""), &out, opts) // EOF aborts after the prerequisites block
 
-	if line := lineWith(out.String(), "gentle-ai      :"); !strings.Contains(line, "2.9.0") || !strings.Contains(line, "WARNING: NERV requires gentle-ai 4.x") {
-		t.Errorf("gentle-ai line = %q, want a warning naming gentle-ai 4.x; output:\n%s", line, out.String())
+	if line := lineWith(out.String(), "gentle-ai      :"); !strings.Contains(line, "2.9.0") || !strings.Contains(line, "WARNING: NERV requires gentle-ai 5.x") {
+		t.Errorf("gentle-ai line = %q, want a warning naming gentle-ai 5.x; output:\n%s", line, out.String())
 	}
 }
 

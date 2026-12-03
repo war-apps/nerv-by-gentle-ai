@@ -631,7 +631,7 @@ func TestUpgrade_UnsupportedPlatformIsRefused(t *testing.T) {
 func TestUpgrade_UnsupportedPlatformStillUpgradesGentleAIOnce(t *testing.T) {
 	w := newUpgradeWorld(t, "v5.0.0", defaultReleases...)
 	w.opts.GOOS, w.opts.GOARCH = "freebsd", "amd64"
-	w.withGentleAI("4.2.0", "v4.3.0")
+	w.withGentleAI("5.0.0", "v5.1.0")
 	code, out, errOut := w.upgrade()
 	if code != 1 {
 		t.Fatalf("exit %d, want 1\n%s", code, out)
