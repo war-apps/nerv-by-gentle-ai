@@ -168,3 +168,68 @@ func TestPattern_NoSeparatorPresent_DefaultsToForwardSlash(t *testing.T) {
 		t.Errorf("Pattern() = %q, want %q", got, want)
 	}
 }
+
+func TestDetectApp_NotOnPath_NotInstalled(t *testing.T) {
+	var lookedUp string
+	lookPath := func(name string) (string, error) {
+		lookedUp = name
+		return "", errors.New("not found")
+	}
+	got := herdr.DetectApp(lookPath, "/home/walter", notFound)
+
+	if lookedUp != "herdr-app" {
+		t.Errorf("looked up %q on PATH, want %q", lookedUp, "herdr-app")
+	}
+	if got.Installed || got.WorktreesDir != "" {
+		t.Errorf("DetectApp() = %+v, want zero Detection", got)
+	}
+}
+
+func TestDetectApp_Installed_NoSettings_DefaultsWorktreesDir(t *testing.T) {
+	got := herdr.DetectApp(lookPathFound, "/home/walter", notFound)
+
+	if !got.Installed {
+		t.Fatalf("Installed = false, want true")
+	}
+	if want := "/home/walter/.herdr/worktrees"; got.WorktreesDir != want {
+		t.Errorf("WorktreesDir = %q, want %q", got.WorktreesDir, want)
+	}
+}
+
+func TestDetectApp_Installed_ReadsSettingsJSON(t *testing.T) {
+	var readPath string
+	readFile := func(path string) ([]byte, error) {
+		readPath = path
+		return []byte(`{"theme":"gruvbox","worktrees":{"directory":"D:\\.worktrees"}}`), nil
+	}
+	got := herdr.DetectApp(lookPathFound, "/home/walter", readFile)
+
+	if want := "/home/walter/.config/herdr-app/settings.json"; readPath != want {
+		t.Errorf("read %q, want %q", readPath, want)
+	}
+	if want := `D:\.worktrees`; got.WorktreesDir != want {
+		t.Errorf("WorktreesDir = %q, want %q", got.WorktreesDir, want)
+	}
+}
+
+func TestDetectApp_TildeExpansion(t *testing.T) {
+	readFile := func(string) ([]byte, error) {
+		return []byte(`{"worktrees":{"directory":"~/wt"}}`), nil
+	}
+	got := herdr.DetectApp(lookPathFound, "/home/walter", readFile)
+
+	if want := "/home/walter/wt"; got.WorktreesDir != want {
+		t.Errorf("WorktreesDir = %q, want %q", got.WorktreesDir, want)
+	}
+}
+
+func TestDetectApp_InvalidOrBlankSettings_DefaultsWorktreesDir(t *testing.T) {
+	for _, content := range []string{`not json`, `{"worktrees":{"directory":"  "}}`, `{"worktrees":{"directory":42}}`, `{}`} {
+		readFile := func(string) ([]byte, error) { return []byte(content), nil }
+		got := herdr.DetectApp(lookPathFound, "/home/walter", readFile)
+
+		if want := "/home/walter/.herdr/worktrees"; got.WorktreesDir != want {
+			t.Errorf("settings %s: WorktreesDir = %q, want %q", content, got.WorktreesDir, want)
+		}
+	}
+}
