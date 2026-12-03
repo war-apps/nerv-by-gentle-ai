@@ -84,6 +84,35 @@ func herdrGetenv(appData string) func(string) string {
 	}
 }
 
+// lookPathHerdrApp fakes only herdr-app present on PATH.
+func lookPathHerdrApp(name string) (string, error) {
+	if name == "herdr-app" {
+		return "/usr/local/bin/herdr-app", nil
+	}
+	return "", os.ErrNotExist
+}
+
+// lookPathHerdrBoth fakes both the herdr TUI and herdr-app on PATH.
+func lookPathHerdrBoth(name string) (string, error) {
+	if name == "herdr" || name == "herdr-app" {
+		return "/usr/local/bin/" + name, nil
+	}
+	return "", os.ErrNotExist
+}
+
+// writeHerdrAppSettings writes herdr-app's settings.json under
+// <home>/.config/herdr-app, where internal/herdr.DetectApp reads it.
+func writeHerdrAppSettings(t *testing.T, home, content string) {
+	t.Helper()
+	path := filepath.Join(home, ".config", "herdr-app", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // writeHerdrConfig writes a herdr config.toml under whichever location
 // internal/herdr.Detect resolves for runtime.GOOS on this test host,
 // mirroring its own config-path rule instead of assuming one OS.
@@ -489,9 +518,10 @@ func TestRun_DeclineWrite_LeavesFileUntouched(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// git.worktree_pattern menu: herdr detected renders default/herdr/custom
-// rows in that order, the resolved rows each with an "e.g." example, and
-// choosing herdr (row 2) writes its resolved pattern.
+// git.worktree_pattern menu: herdr TUI detected renders
+// default/herdr-tui/custom rows in that order, the resolved rows each with
+// an "e.g." example, and choosing herdr-tui (row 2) writes its resolved
+// pattern.
 // ---------------------------------------------------------------------------
 
 func TestRun_WorktreePatternMenu_HerdrDetected_ChoosesHerdr(t *testing.T) {
@@ -507,7 +537,7 @@ func TestRun_WorktreePatternMenu_HerdrDetected_ChoosesHerdr(t *testing.T) {
 	opts.Paths = paths
 
 	lines := make([]string, 12)
-	lines[2] = "2" // git.worktree_pattern menu: herdr row (default=1, herdr=2, custom=3)
+	lines[2] = "2" // git.worktree_pattern menu: herdr-tui row (default=1, herdr-tui=2, custom=3)
 	lines = append(lines, "y")
 
 	var out bytes.Buffer
@@ -520,7 +550,7 @@ func TestRun_WorktreePatternMenu_HerdrDetected_ChoosesHerdr(t *testing.T) {
 	}
 
 	output := out.String()
-	wantOrder := []string{"1) default", "2) herdr", "3) custom"}
+	wantOrder := []string{"1) default", "2) herdr-tui", "3) custom"}
 	lastIdx := -1
 	for _, want := range wantOrder {
 		idx := strings.Index(output, want)
@@ -1271,3 +1301,103 @@ func TestRun_ColorStylesHeadersLabelsAndHelp(t *testing.T) {
 }
 
 func firstLine(s string) string { return strings.SplitN(s, "\n", 2)[0] }
+
+// ---------------------------------------------------------------------------
+// git.worktree_pattern menu: herdr TUI and herdr-app both detected render
+// default/herdr-tui/herdr-app/custom in that order; choosing herdr-app
+// (row 3) writes the pattern built from herdr-app's own settings.json.
+// ---------------------------------------------------------------------------
+
+func TestRun_WorktreePatternMenu_BothHerdrsDetected_ChoosesHerdrApp(t *testing.T) {
+	root := t.TempDir()
+	home := t.TempDir()
+	writeFixture(t, filepath.Join(root, "config.yml"))
+	paths := testPaths(root, home)
+	appData := filepath.Join(home, "appdata")
+	writeHerdrConfig(t, home, appData, "[worktrees]\ndirectory = '/tui/wt'\n")
+	writeHerdrAppSettings(t, home, `{"worktrees":{"directory":"/app/wt"}}`)
+	deps := configure.Deps{Home: home, FS: nerv.PluginFS(), Runner: noRunner(), Now: fixedNow, LookPath: lookPathHerdrBoth, Getenv: herdrGetenv(appData)}
+
+	opts := skipAll()
+	opts.Paths = paths
+
+	lines := make([]string, 12)
+	lines[2] = "3" // git.worktree_pattern menu: herdr-app row
+	lines = append(lines, "y")
+
+	var out bytes.Buffer
+	if _, err := wizard.Run(deps, strings.NewReader(strings.Join(lines, "\n")), &out, opts); err != nil {
+		t.Fatalf("Run() error = %v; output:\n%s", err, out.String())
+	}
+
+	output := out.String()
+	lastIdx := -1
+	for _, want := range []string{"1) default", "2) herdr-tui", "3) herdr-app", "4) custom"} {
+		idx := strings.Index(output, want)
+		if idx < 0 || idx < lastIdx {
+			t.Fatalf("expected %q in menu order:\n%s", want, output)
+		}
+		lastIdx = idx
+	}
+	for _, want := range []string{
+		"e.g. /tui/wt/my-repo/feature-tw-123-add-button",
+		"e.g. /app/wt/my-repo/feature-tw-123-add-button",
+		"Choice [1-4, blank keeps current]:",
+	} {
+		if !strings.Contains(output, want) {
+			t.Errorf("expected %q in menu output:\n%s", want, output)
+		}
+	}
+
+	got, err := os.ReadFile(paths.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), `worktree_pattern: "/app/wt/{repo}/{slug}"`) {
+		t.Errorf("expected herdr-app pattern written:\n%s", got)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// git.worktree_pattern menu: only herdr-app detected shows
+// default/herdr-app/custom, with no herdr-tui row.
+// ---------------------------------------------------------------------------
+
+func TestRun_WorktreePatternMenu_OnlyHerdrAppDetected_NoTuiRow(t *testing.T) {
+	root := t.TempDir()
+	home := t.TempDir()
+	writeFixture(t, filepath.Join(root, "config.yml"))
+	paths := testPaths(root, home)
+	writeHerdrAppSettings(t, home, `{"worktrees":{"directory":"/app/wt"}}`)
+	deps := configure.Deps{Home: home, FS: nerv.PluginFS(), Runner: noRunner(), Now: fixedNow, LookPath: lookPathHerdrApp}
+
+	opts := skipAll()
+	opts.Paths = paths
+
+	lines := make([]string, 12)
+	lines[2] = "2" // git.worktree_pattern menu: herdr-app row
+	lines = append(lines, "y")
+
+	var out bytes.Buffer
+	if _, err := wizard.Run(deps, strings.NewReader(strings.Join(lines, "\n")), &out, opts); err != nil {
+		t.Fatalf("Run() error = %v; output:\n%s", err, out.String())
+	}
+
+	output := out.String()
+	if strings.Contains(output, "herdr-tui") {
+		t.Errorf("expected no herdr-tui row when only herdr-app is installed:\n%s", output)
+	}
+	for _, want := range []string{"2) herdr-app", "3) custom", "Choice [1-3, blank keeps current]:"} {
+		if !strings.Contains(output, want) {
+			t.Errorf("expected %q in menu output:\n%s", want, output)
+		}
+	}
+
+	got, err := os.ReadFile(paths.Config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), `worktree_pattern: "/app/wt/{repo}/{slug}"`) {
+		t.Errorf("expected herdr-app pattern written:\n%s", got)
+	}
+}
