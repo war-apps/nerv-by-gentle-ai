@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-12-03
+
+The `nerv configure` wizard now offers herdr-app's worktrees directory as
+a `git.worktree_pattern` choice next to the herdr TUI's, each only when it
+is installed (see docs/configuration.md).
+
+### Added
+- configure: offer herdr-app as a worktree_pattern option (c52e23d)
+
 ## [7.1.0] - 2026-11-25
 
 Any nerv from 4.2.0 on now reaches this version in one step: with
