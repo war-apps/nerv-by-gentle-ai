@@ -404,6 +404,12 @@ the usual backups). Without a terminal it prints a hint naming
 `nerv migrate --user`. It covers the user configuration only: a
 repository's own move is `nerv migrate`'s, which `nerv doctor` reports.
 
+It closes with the setup wizard on a terminal (a `nerv configure` hint
+otherwise). When the version being installed is the one already
+installed, it first asks `NERV <version> is already installed. Change
+the configuration? [y/N]`; only a `y` runs the wizard, anything else
+leaves the configuration as it is.
+
 Copies of the `/task:*` commands that an older release put in
 `~/.claude/commands/task/` are reported, and removed only after you
 confirm. See the README's "Install" section for the shell one-liners and
