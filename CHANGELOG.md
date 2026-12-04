@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.1.0] - 2026-12-04
+
+### Added
+
+- `nerv install` (and the `install.sh`/`install.ps1` scripts) asks whether
+  to change the configuration when the installed plugin is already this
+  version, instead of reinstalling silently or running the wizard again.
+
 ## [8.0.0] - 2026-12-03
 
 NERV now requires gentle-ai 5.x (tested against 5.1.0). Nothing to do by
