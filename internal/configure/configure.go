@@ -14,9 +14,11 @@ import (
 	"io/fs"
 	"time"
 
+	"github.com/war-apps/nerv-kit-by-gentle-ai/layered"
+	"github.com/war-apps/nerv-kit-by-gentle-ai/runner"
+
 	"github.com/war-apps/nerv-by-gentle-ai/internal/paths"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/refusal"
-	"github.com/war-apps/nerv-kit-by-gentle-ai/runner"
 )
 
 // Deps bundles configure's external effects so tests can inject fakes: no
@@ -56,6 +58,17 @@ type Paths struct {
 	State string
 	// SkillsDir is the Claude Code user-scope skills directory.
 	SkillsDir string
+	// Scope is the layer Config belongs to: "" or layered.Global for the
+	// global file, layered.Repo or layered.Local for a repository's.
+	Scope layered.Layer
+}
+
+// scope is p.Scope, "" read as global.
+func (p Paths) scope() layered.Layer {
+	if p.Scope == "" {
+		return layered.Global
+	}
+	return p.Scope
 }
 
 // ResolveHome resolves the home directory to use: override when non-empty,
@@ -103,6 +116,8 @@ type Result struct {
 	ConfigPath string   `json:"config_path"`
 	// Backup is nil (JSON null) when no backup was written this run.
 	Backup *string `json:"backup"`
+	// Scope is the layer written: global, repo or local.
+	Scope string `json:"scope,omitempty"`
 }
 
 // RefusalError marks a rejected request — an unknown key, an invalid value,

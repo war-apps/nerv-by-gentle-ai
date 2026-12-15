@@ -151,6 +151,24 @@ func SetManagedValue(doc *Document, key, value string) (changed bool, err error)
 	return true, nil
 }
 
+// SetManagedValueInLayer is SetManagedValue for a layer that overrides
+// another (a repository or local config.yaml): a key the document does not
+// set yet is written even when value equals the built-in default, because
+// there it overrides whatever a lower layer sets.
+func SetManagedValueInLayer(doc *Document, key, value string) (changed bool, err error) {
+	if _, found := doc.Scalar(key); found {
+		return SetManagedValue(doc, key, value)
+	}
+	if err := ValidateManagedKey(key); err != nil {
+		return false, err
+	}
+	if err := ValidateManagedValue(key, value); err != nil {
+		return false, err
+	}
+	writeManagedValue(doc, key, value)
+	return true, nil
+}
+
 // writeManagedValue writes key's new value into doc without validating —
 // callers must validate first. Mirrors Set-NervManagedConfigValue.
 func writeManagedValue(doc *Document, key, value string) {

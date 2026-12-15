@@ -117,6 +117,15 @@ Otherwise, exactly one mode flag is required:
 With --init-repo:
   --repo-base <branch>      Base branch override
 
+With --set or --print:
+  --scope global|repo|local Which config.yaml to use (default global): the
+                             global file, the repository's
+                             .ai-workflow/config.yaml (shared), or its
+                             .ai-workflow/config.local.yaml (only you; git
+                             ignores it). repo and local need a repository
+                             initialized for NERV.
+  --cwd <dir>               A directory inside the repository (default ".")
+
 Other flags:
   --json                    Print the result as JSON (ignored by --print, which always does)
   --config <path>           Override the user-scope config.yaml path

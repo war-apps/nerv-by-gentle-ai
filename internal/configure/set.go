@@ -2,6 +2,9 @@ package configure
 
 import (
 	"fmt"
+	"strings"
+
+	"github.com/war-apps/nerv-kit-by-gentle-ai/layered"
 
 	"github.com/war-apps/nerv-by-gentle-ai/internal/config"
 )
@@ -19,7 +22,7 @@ func Set(deps Deps, paths Paths, args []string) (Result, error) {
 	original := []byte(doc.String())
 
 	working := doc
-	if !exists {
+	if !exists && paths.scope() == layered.Global {
 		working = config.Parse(missingUserConfigHeader)
 	}
 
@@ -43,7 +46,11 @@ func Set(deps Deps, paths Paths, args []string) (Result, error) {
 	touched := false
 	for _, e := range entries {
 		oldValue, _ := config.ManagedValue(working, e.Key)
-		changed, err := config.SetManagedValue(working, e.Key, e.Value)
+		setValue := config.SetManagedValue
+		if paths.scope() != layered.Global {
+			setValue = config.SetManagedValueInLayer
+		}
+		changed, err := setValue(working, e.Key, e.Value)
 		if err != nil {
 			// Already validated above; unreachable in practice.
 			return Result{}, &RefusalError{Err: err}
@@ -54,6 +61,11 @@ func Set(deps Deps, paths Paths, args []string) (Result, error) {
 		}
 	}
 
+	if !exists && paths.scope() != layered.Global {
+		// The editor separates an appended block from what precedes it; a
+		// new repository or local file has nothing before it.
+		working = config.Parse(strings.TrimLeft(working.String(), "\r\n"))
+	}
 	return finalizeMutation(deps, paths, store, working, original, touched, changes)
 }
 
@@ -69,6 +81,7 @@ func finalizeMutation(deps Deps, paths Paths, store Store, working *config.Docum
 		Warnings:   emptyStrings(),
 		ConfigPath: paths.Config,
 		Backup:     nil,
+		Scope:      string(paths.scope()),
 	}
 
 	if touched && working.String() != string(original) {
