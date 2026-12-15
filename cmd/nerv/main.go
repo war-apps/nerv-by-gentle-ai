@@ -174,6 +174,9 @@ func run(args []string, stdout, stderr io.Writer, opts options) int {
 	case "pipeline":
 		fmt.Fprintln(stderr, pipelineRemoved)
 		return 2
+	case "config":
+		// Hidden: the resolved configuration, for the plugin's prose.
+		return runConfig(args[1:], stdout, stderr, opts)
 	case "maintainer-release":
 		return runMaintainerRelease(args[1:], stdout, stderr, opts)
 	default:
