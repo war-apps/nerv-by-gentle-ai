@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/war-apps/nerv-kit-by-gentle-ai/layered"
-
 	"github.com/war-apps/nerv-by-gentle-ai/internal/configure"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/paths"
 )
@@ -56,7 +54,7 @@ func runConfig(args []string, stdout, stderr io.Writer, opts options) int {
 		fmt.Fprintf(stderr, "nerv config show: %v\n", err)
 		return 1
 	}
-	resolved, err := layered.Load(p, configure.Rules())
+	resolved, err := configure.Load(p)
 	if err != nil {
 		fmt.Fprintf(stderr, "nerv config show: %v\n", err)
 		return 1

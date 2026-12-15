@@ -165,6 +165,12 @@ func SetManagedValueInLayer(doc *Document, key, value string) (changed bool, err
 	if err := ValidateManagedValue(key, value); err != nil {
 		return false, err
 	}
+	if strings.HasPrefix(key, "skills.") && !doc.KeyExists("skills") {
+		// Only this category: writeManagedValue would fill the other
+		// categories with built-in defaults, overriding a lower layer's.
+		doc.SetScalar(key, "["+strings.Join(splitTrim(value, ","), ", ")+"]", Raw())
+		return true, nil
+	}
 	writeManagedValue(doc, key, value)
 	return true, nil
 }

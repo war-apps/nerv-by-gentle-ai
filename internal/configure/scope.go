@@ -84,3 +84,17 @@ func ParseScope(s string) (layered.Layer, error) {
 	}
 	return "", fmt.Errorf("invalid scope %q: use global, repo or local", s)
 }
+
+// Load resolves config.yaml's layers. Every personal key is a nerv-task
+// key under tasks, which config.yaml reads from the repository file only,
+// so the kit's advice to move one to the local or global config.yaml
+// would still leave it unread: the warning names nerv-task's files.
+func Load(p layered.Paths) (layered.Resolved, error) {
+	resolved, err := layered.Load(p, Rules())
+	for i, w := range resolved.Warnings {
+		resolved.Warnings[i] = strings.Replace(w,
+			"move it to .ai-workflow/config.local.yaml or your global config.yaml",
+			"move it to .ai-workflow/task.local.yaml or your global task.yaml", 1)
+	}
+	return resolved, err
+}

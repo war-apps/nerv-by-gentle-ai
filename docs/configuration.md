@@ -16,14 +16,14 @@ NERV (`enabled: true` in the repository file). `enabled`, `tasks`,
 `release` and `deploy` are read from the repository file only, and the
 personal keys (the user-scope provider keys, `tasks.timer_store`,
 `tasks.stale_after_hours`) never from it: nerv ignores them there with a
-warning naming the local or global file to move them to.
+warning naming nerv-task's local or global `task.yaml` to move them to.
 
 `nerv config show --json [--cwd <dir>]` prints the resolved configuration:
 `values`, `sources` (the scope each value came from) and `warnings`; the
 plugin's commands and the orchestrator read it instead of the files.
 `nerv configure --set key=value --scope global|repo|local` saves a key to
 one file (default global; repo and local need an initialized repository),
-and the wizard asks where to save when it runs inside one. Task, release and deploy
+and the interactive wizard asks where to save when it runs inside one (an `--answers` run saves globally). Repository writes keep no `.bak` file: git history is their backup. Task, release and deploy
 settings are not nerv's: they belong to the nerv-task and nerv-release
 tools and live in their own files (see
 [Task, release and deploy settings](#task-release-and-deploy-settings)).

@@ -2,6 +2,7 @@ package configure
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/war-apps/nerv-kit-by-gentle-ai/layered"
@@ -92,6 +93,14 @@ func finalizeMutation(deps Deps, paths Paths, store Store, working *config.Docum
 		if written {
 			result.Changed = true
 			result.Written = []string{paths.Config}
+			if backup != "" && paths.scope() == layered.Repo {
+				// The repository file is committed: git history is its
+				// backup, and a .bak beside it would be committed too.
+				if err := os.Remove(backup); err != nil {
+					return Result{}, err
+				}
+				backup = ""
+			}
 			if backup != "" {
 				b := backup
 				result.Backup = &b

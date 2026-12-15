@@ -124,3 +124,64 @@ func TestConfigureSet_BadScope(t *testing.T) {
 		t.Errorf("exit %d, stderr %q", code, errOut)
 	}
 }
+
+// Review I1: one skills category saved to a layer leaves the other
+// categories to the lower layers.
+func TestConfigureSet_ScopeLocalSkillsCategoryOnly(t *testing.T) {
+	w := newShowWorld(t)
+	w.initialized()
+	w.write(w.global(), "skills:\n  testing: [g-test]\n  code: [g-code]\n")
+	if code, out, _ := w.configure("--set", "skills.code=a,b", "--scope", "local", "--cwd", w.root); code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	_, shownOut, _ := w.show("--cwd", w.root)
+	if shownOut.Sources["skills.testing"] != "global" || shownOut.Sources["skills.code"] != "local" {
+		t.Errorf("sources = %v\nlocal file:\n%s", shownOut.Sources, w.read(w.local()))
+	}
+}
+
+// Review I2: --print never writes, not even the ignore line.
+func TestConfigurePrint_ScopeLocalWritesNothing(t *testing.T) {
+	w := newShowWorld(t)
+	w.initialized()
+	if code, out, _ := w.configure("--print", "--scope", "local", "--cwd", w.root); code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(w.root, ".gitignore")); !os.IsNotExist(err) {
+		t.Error("--print wrote .gitignore")
+	}
+}
+
+// Review I5: a repository write leaves no backup in the shared repository.
+func TestConfigureSet_ScopeRepoLeavesNoBackup(t *testing.T) {
+	w := newShowWorld(t)
+	w.initialized()
+	code, out, _ := w.configure("--set", "git.base_branch=develop", "--scope", "repo", "--cwd", w.root, "--json")
+	if code != 0 || !strings.Contains(out, `"backup":null`) {
+		t.Errorf("exit %d: %s", code, out)
+	}
+	matches, _ := filepath.Glob(w.repo() + ".bak-*")
+	if len(matches) != 0 {
+		t.Errorf("backups left: %v", matches)
+	}
+}
+
+// Review I3: a scripted wizard (--answers) never asks the scope, so
+// existing answer files keep their meaning inside an initialized repo.
+func TestConfigureWizard_AnswersNeverAskScope(t *testing.T) {
+	w := newShowWorld(t)
+	w.initialized()
+	w.opts.Runner.(*runnertest.FakeRunner).Responses["git -C . rev-parse --show-toplevel"] = runnertest.Response{Stdout: w.root + "\n"}
+	answers := filepath.Join(t.TempDir(), "answers.txt")
+	lines := append([]string{"develop2"}, make([]string, 11)...)
+	if err := os.WriteFile(answers, []byte(strings.Join(append(lines, "y"), "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := w.configure("--answers", answers, "--skip-skills", "--skip-models", "--skip-repos", "--no-refresh")
+	if code != 0 || strings.Contains(out, "Save to:") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	if !strings.Contains(w.read(w.global()), "base_branch: develop2") {
+		t.Error("the answers did not reach the global file")
+	}
+}

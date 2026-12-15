@@ -135,7 +135,7 @@ func runConfigure(args []string, stdout, stderr io.Writer, opts options) int {
 	}
 	deps := configure.Deps{Home: home, FS: opts.PluginFS, Runner: opts.Runner, Now: opts.Now, LookPath: opts.LookPath, Getenv: opts.Getenv}
 	if scope != layered.Global {
-		scoped, code := repositoryScope(stdout, opts, home, *configOverride, *cwd, scope)
+		scoped, code := repositoryScope(stdout, opts, home, *configOverride, *cwd, scope, len(setArgs) > 0)
 		if code != 0 {
 			return code
 		}
@@ -168,7 +168,7 @@ func runConfigure(args []string, stdout, stderr io.Writer, opts options) int {
 	default:
 		wizOpts := wizard.Options{
 			Paths:        paths,
-			Cwd:          *cwd,
+			Cwd:          wizardCwd(opts, *answersFile, *cwd),
 			SettingsPath: opts.Settings,
 			Color:        colorOutput(opts),
 			SkipSkills:   *skipSkills,
@@ -271,9 +271,10 @@ func emitMutation(stdout io.Writer, result configure.Result, err error, jsonOut 
 }
 
 // repositoryScope is the repository or local config.yaml for cwd, after
-// checking the repository is initialized for NERV; a local file is first
-// kept out of git. code is the exit code to return when it is not 0.
-func repositoryScope(stdout io.Writer, opts options, home, configOverride, cwd string, scope layered.Layer) (path string, code int) {
+// checking the repository is initialized for NERV; when writing, a local
+// file is first kept out of git. code is the exit code to return when it
+// is not 0.
+func repositoryScope(stdout io.Writer, opts options, home, configOverride, cwd string, scope layered.Layer, writing bool) (path string, code int) {
 	ctx := context.Background()
 	p, err := configure.LayeredPaths(ctx, opts.Runner, home, configOverride, cwd)
 	if err != nil {
@@ -302,9 +303,23 @@ func repositoryScope(stdout io.Writer, opts options, home, configOverride, cwd s
 	if scope == layered.Repo {
 		return p.Repo, 0
 	}
+	if !writing {
+		return p.Local, 0
+	}
 	if _, err := layered.EnsureIgnored(ctx, opts.Runner, p.Root); err != nil {
 		fmt.Fprintf(stdout, "nerv: %v\n", err)
 		return "", 2
 	}
 	return p.Local, 0
+}
+
+// wizardCwd is where the wizard looks for an initialized repository to
+// offer the save scope: only in an interactive run. A scripted run
+// (--answers, or no terminal) asks nothing new, so existing answer files
+// keep their meaning, and saves globally.
+func wizardCwd(opts options, answersFile, cwd string) string {
+	if answersFile != "" || !opts.IsTerminal() {
+		return ""
+	}
+	return cwd
 }

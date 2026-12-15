@@ -133,3 +133,14 @@ func TestConfigShow_UsageError(t *testing.T) {
 		t.Errorf("exit %d, stderr %q", code, stderr.String())
 	}
 }
+
+// Review I4: personal task keys belong to nerv-task's files; the warning
+// must not send the user to config.yaml files that ignore tasks.* too.
+func TestConfigShow_PersonalWarningNamesTaskFiles(t *testing.T) {
+	w := newShowWorld(t)
+	w.write(w.repo(), "tasks:\n  timer_store: x\n")
+	_, out, _ := w.show("--cwd", w.root)
+	if len(out.Warnings) != 1 || !strings.Contains(out.Warnings[0], "move it to .ai-workflow/task.local.yaml or your global task.yaml") {
+		t.Errorf("warnings = %q", out.Warnings)
+	}
+}
