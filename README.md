@@ -415,8 +415,9 @@ nerv skills --dry-run --json
 nerv apply-models
 ```
 
-Where files live: user scope `~/.config/ai-workflow/config.yaml` (personal
-defaults, never committed), project scope `<repo>/.ai-workflow/config.yaml`
+Where files live: global scope `~/.config/ai-workflow/config.yaml` (personal
+defaults, never committed), local scope `<repo>/.ai-workflow/config.local.yaml`
+(only you, git-ignored), repository scope `<repo>/.ai-workflow/config.yaml`
 (committed, next to the NERV-ecosystem tools' own `task.yaml` and
 `release.yaml`; see [docs/configuration.md](docs/configuration.md)),
 and the plugin cache under

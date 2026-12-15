@@ -11,15 +11,19 @@ short and imperative — this is a status check, not a narrative.
    and contains `enabled: true`. Report `NERV: active` or `NERV: inactive`
    accordingly. If inactive, stop here — nothing else applies.
 
-2. **Config resolution.** Read the user config (the path `nerv configure --print --json` reports as `config_path`: `~/.config/ai-workflow/config.yaml` on Linux, `%AppData%\ai-workflow\config.yaml` on Windows) (user scope) and
-   `<repo>/.ai-workflow/config.yaml` (project scope). Print a merged summary: which
-   keys came from the project file, which fell back to the user file, and
-   which fell back to a built-in default. The project file always wins key
-   by key. Also print one line: `nerv-task: installed (task:dispatcher
+2. **Config resolution.** Run `nerv config show --json --cwd <repo>`: it
+   merges `<repo>/.ai-workflow/config.local.yaml` (local scope, only this
+   user), `<repo>/.ai-workflow/config.yaml` (repository scope) and the user
+   config (the path `nerv configure --print --json` reports as `config_path`:
+   `~/.config/ai-workflow/config.yaml` on Linux, `%AppData%\ai-workflow\config.yaml`
+   on Windows) (global scope), highest first. Print a summary from its
+   `sources`: which keys came from the local file, which from the
+   repository file, which from the global file, and which keep a built-in
+   default (no source). Print each of its `warnings` as is. Also print one line: `nerv-task: installed (task:dispatcher
    available)` or `nerv-task: not installed`; when it is installed, add
    that `/task:timers` shows the running timers. Also print
    `artifacts.commit: <resolved value>`
-   (`with-change` | `at-close` | `never`; built-in default `at-close` when neither file sets it).
+   (`with-change` | `at-close` | `never`; built-in default `at-close` when no file sets it).
 
 3. **gentle-ai version check.** Run `gentle-ai --version` and parse the
    first token as `MAJOR.MINOR.PATCH` (e.g. `5.1.0`). Compare against the

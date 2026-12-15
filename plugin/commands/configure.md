@@ -120,6 +120,14 @@ changes confirmed — never more.
    - **git / skills / critical_paths / artifacts**: collect every
      changed key from steps above into one call —
      `nerv configure --set key=value --set key2=value2 --json`.
+     When the current repository is initialized for NERV (its
+     `.ai-workflow/config.yaml` has a top-level `enabled: true`), first ask
+     one question: where to save — global (every repository, the default),
+     repository (`.ai-workflow/config.yaml`, shared with the team) or local
+     (`.ai-workflow/config.local.yaml`, only this user; nerv adds it to
+     `.gitignore`). Pass the answer as `--scope global|repo|local --cwd <repo>`;
+     outside such a repository ask nothing and save globally. The result's
+     `scope` and `config_path` say which file was written.
      An unknown key anywhere in the batch exits 1 with nothing written —
      surface that verbatim and stop applying further keys from the same
      batch until fixed.
