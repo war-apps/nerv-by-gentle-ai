@@ -37,8 +37,13 @@ type userConfigResult struct {
 // answer in one configure.Set batch — one write, one backup. Task settings
 // are not core's: the Task providers section asks them from the provider
 // manifests.
-func runUserConfigSection(deps Deps, paths configure.Paths, s *session, out io.Writer) (userConfigResult, error) {
+func runUserConfigSection(deps Deps, paths configure.Paths, cwd string, s *session, out io.Writer) (userConfigResult, error) {
 	s.heading("--- User config ---")
+
+	paths, err := chooseScope(deps, paths, cwd, s)
+	if err != nil {
+		return userConfigResult{}, err
+	}
 
 	doc, exists, err := (configure.Store{}).Load(paths.Config)
 	if err != nil {
@@ -159,6 +164,9 @@ func runUserConfigSection(deps Deps, paths configure.Paths, s *session, out io.W
 		return result, nil
 	}
 
+	if err := ensureIgnored(deps, paths); err != nil {
+		return result, err
+	}
 	setResult, err := configure.Set(deps, paths, setArgs)
 	if err != nil {
 		return result, err

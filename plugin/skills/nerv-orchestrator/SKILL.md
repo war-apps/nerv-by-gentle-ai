@@ -125,16 +125,19 @@ writes.
 
 ## Configuration resolution
 
-Resolve NERV configuration from exactly two files, same schema:
-
-1. the user config (the path `nerv configure --print --json` reports as `config_path`: `~/.config/ai-workflow/config.yaml` on Linux, `%AppData%\ai-workflow\config.yaml` on Windows) (user scope, personal defaults)
-2. `<repo>/.ai-workflow/config.yaml` (project scope, committed); the old
-   `~/.claude/nerv/nerv.yaml` and `.nerv/nerv.yaml` are never read.
-
-The project file overrides the user file key by key; a key missing from the project file falls back to the user file, then to the built-in default.
-Exception: `tasks`, `release` and `deploy` come from the project file only, apart from personal keys (user-scope provider keys, `tasks.timer_store`, `tasks.stale_after_hours`); the user `defaults:` is never read at run time.
-`enabled` is meaningful only in the project file. Resolve once per session
-and cache; re-resolve only if either file changes mid-session.
+Read NERV's configuration with `nerv config show --json --cwd <repo>`:
+`values` (merged), `sources` (`local`, `repo` or `global` per key) and
+`warnings`. It merges, highest first, `<repo>/.ai-workflow/config.local.yaml`
+(local: only this user, git ignores it), `<repo>/.ai-workflow/config.yaml`
+(repository, committed) and the user config (the path `nerv configure --print --json` reports as `config_path`: `~/.config/ai-workflow/config.yaml` on Linux, `%AppData%\ai-workflow\config.yaml` on Windows) (global). Maps
+merge key by key, scalars and lists replace whole; an unset key keeps its
+built-in default. Never merge the files yourself; the old
+`~/.claude/nerv/nerv.yaml` and `.nerv/nerv.yaml` are never read.
+`enabled`, `tasks`, `release` and `deploy` come from the repository file
+only; personal keys (user-scope provider keys, `tasks.timer_store`,
+`tasks.stale_after_hours`) never do: relay each `warnings` entry once.
+The user `defaults:` is never read at run time. Resolve once per session
+and cache; re-resolve only if one of the files changes mid-session.
 
 Inject only the configuration each agent needs, never the full document:
 
@@ -146,23 +149,20 @@ Inject only the configuration each agent needs, never the full document:
 | Fuyutsuki, Hyuga | `critical_paths` |
 
 **Model and effort per role.** Resolve every `nerv:<role>` launch's
-model and effort once per session, in this order: the project
-`models.<role>` entry in `<repo>/.ai-workflow/config.yaml`, then the user
-`models.<role>` entry in `~/.config/ai-workflow/config.yaml`, then — for whichever
-entry resolved and names a phase via `from: <phase>` instead of an explicit
+model and effort once per session, in this order: the `models.<role>`
+entry of the merged configuration (`nerv config show --json`, so a local
+or repository entry wins over the global one), then — for an entry that
+names a phase via `from: <phase>` instead of an explicit
 `model`/`effort` — that phase's `{model, effort}` in
 `~/.gentle-ai/state.json`'s `claude_phase_assignments`, then the plugin's
 own built-in default (aoba sonnet/low; kaji, ritsuko opus/high; melchior,
 misato fable/high; every other role sonnet/medium). An explicit
 `model`/`effort` on a `models.<role>` entry always wins over that same
-entry's `from`; a role absent from both files keeps the plugin default.
-Within each file, a role's entry may sit under its pre-rename key
-(`models.melchor` for `melchior`, `models.kaji-audit` for `gendo`): read it
-when the file has no entry under the current ID, before falling back to the
-next file, so a project legacy key still wins over a user current key.
-Cache the resolved per-role table for the session, the same as the two-file
-merge above; re-resolve only if a configuration file or `state.json` changes
-mid-session.
+entry's `from`; a role absent from every file keeps the plugin default.
+A role's entry may sit under its pre-rename key (`models.melchor` for
+`melchior`, `models.kaji-audit` for `gendo`) when no layer has the current
+ID. Cache the per-role table for the session; re-resolve only if a
+configuration file or `state.json` changes mid-session.
 
 **Engram project and knowledge base.** Every NERV-governed repo has its
 own Engram project, printed by the SessionStart hook (`nerv` on its NERV
@@ -184,9 +184,8 @@ job; Ikari never searches the knowledge base on an agent's behalf.
 On the first implementation request of the session, before any intel or
 code, Ikari:
 
-1. **Resolves the configuration.** Merge `~/.config/ai-workflow/config.yaml` (user scope)
-   and `<repo>/.ai-workflow/config.yaml` (project scope) per `## Configuration
-   resolution` above. Core reads no `tasks` key and never deletes a
+1. **Resolves the configuration.** Run `nerv config show --json --cwd <repo>`
+   per `## Configuration resolution` above. Core reads no `tasks` key and never deletes a
    `tasks:` block; task settings are nerv-task's (its `task.yaml`).
 2. **Detects the nerv-task tool.** It is installed when the agent type
    `task:dispatcher` is available in this session. When it is not, the run
