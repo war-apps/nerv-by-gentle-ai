@@ -55,7 +55,11 @@ pisa la global". Decisions in this conversation: "hagamos lo de los archivos
    only in an initialized repository; "this repository (shared)" is not
    offered for a personal key.
 5. **The CLI keeps the local file out of git**: when it creates a local file
-   it adds `.ai-workflow/*.local.yaml` to the repository's `.gitignore`.
+   it adds `.ai-workflow/*.local.yaml*` to the repository's `.gitignore`
+   (the trailing `*` covers the backups `Save` takes, which hold the
+   previous personal values). Personal-key rules match paths in lower
+   case, and the repository file refuses a key under a personal mapping
+   too. *(Kit final review, 2026-12-15.)*
 6. **Old configuration is cleaned up on offer**, with a backup, for both the
    global file and the repository files.
 
@@ -126,9 +130,10 @@ pisa la global". Decisions in this conversation: "hagamos lo de los archivos
   kit); refuses a personal key with `Repo`. Writing `Local` ensures the
   ignore rule first.
 - **Ignore helper:** `EnsureIgnored(repoRoot)` appends the line
-  `.ai-workflow/*.local.yaml` to `<repoRoot>/.gitignore` (creating the file)
-  unless `git check-ignore` already ignores
-  `.ai-workflow/x.local.yaml`; idempotent; reports when it changed the file.
+  `.ai-workflow/*.local.yaml*` to `<repoRoot>/.gitignore` (creating the
+  file) unless `git check-ignore` already ignores both
+  `.ai-workflow/x.local.yaml` and a backup of it; idempotent; reports when
+  it changed the file.
 - **Prompt helper:** asks
   `Save to: [g]lobal, [r]epository (shared), [l]ocal (only me) [g]: `
   — shows only the choices allowed for the key and the repository state;
