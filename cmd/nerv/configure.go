@@ -168,6 +168,7 @@ func runConfigure(args []string, stdout, stderr io.Writer, opts options) int {
 	default:
 		wizOpts := wizard.Options{
 			Paths:        paths,
+			Cwd:          *cwd,
 			SettingsPath: opts.Settings,
 			Color:        colorOutput(opts),
 			SkipSkills:   *skipSkills,

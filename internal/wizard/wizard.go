@@ -46,6 +46,11 @@ type Options struct {
 	// Color styles the output (bold headers and labels, grey help) for
 	// a terminal that shows ANSI colors; false prints plain text.
 	Color bool
+	// Cwd is a directory inside the repository the wizard runs in. When
+	// it is in a repository initialized for NERV, the user-config section
+	// first asks whether to save globally, in the repository or locally.
+	// Empty asks nothing and saves globally.
+	Cwd string
 }
 
 // Summary is Run's report of what happened, used to decide whether to
@@ -81,7 +86,7 @@ func Run(deps Deps, in io.Reader, out io.Writer, opts Options) (Summary, error) 
 		}
 	}
 
-	uc, err := runUserConfigSection(deps, opts.Paths, s, out)
+	uc, err := runUserConfigSection(deps, opts.Paths, opts.Cwd, s, out)
 	if err != nil {
 		return summary, err
 	}
