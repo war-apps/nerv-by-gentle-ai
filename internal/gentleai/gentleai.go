@@ -68,7 +68,7 @@ const SupportedMajor = 5
 
 // TestedVersion is the gentle-ai release this NERV release was tested
 // against.
-const TestedVersion = "5.1.0"
+const TestedVersion = "5.3.0"
 
 // UpgradeHint is the manual upgrade command for a gentle-ai older than
 // SupportedMajor, or "" for any other version. nerv install and nerv
