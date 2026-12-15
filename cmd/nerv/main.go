@@ -176,6 +176,9 @@ func run(args []string, stdout, stderr io.Writer, opts options) int {
 		return 2
 	case "maintainer-release":
 		return runMaintainerRelease(args[1:], stdout, stderr, opts)
+	case "update-notice":
+		// Hidden: the SessionStart hook's update check.
+		return runUpdateNotice(args[1:], stdout, stderr, opts)
 	default:
 		fmt.Fprint(stderr, usage)
 		return 2

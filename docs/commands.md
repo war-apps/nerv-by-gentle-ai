@@ -543,7 +543,10 @@ Two hooks run on every `SessionStart` (`startup`, `resume`, `clear`, or
 whether NERV is enabled and prints a short activation header — Claude
 Code caps hook stdout at 10,000 characters, so the hook cannot inject the
 full protocol itself; the header has the session load the orchestrator
-skill instead — and
+skill instead; when gentle-ai has a newer release of the major NERV
+supports, it adds one line naming it and `nerv upgrade` (the hidden
+`nerv update-notice`, which looks the release up at most once a day,
+within 5 seconds, caching it in `~/.nerv/update-check.json`) — and
 `nerv-engram-project.sh` ensures the Engram project context for the
 current repository is set up. See
 [`plugin/hooks/hooks.json`](../plugin/hooks/hooks.json).
