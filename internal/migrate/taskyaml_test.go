@@ -99,10 +99,10 @@ providers:
 	}
 }
 
-// S12: defaults.tasks (the seed a new repository's tasks: copies from)
-// moves under the global task.yaml's defaults: section, keys without the
-// "tasks." prefix.
-func TestUserTaskYAML_DefaultsTasksMovesUnderDefaults(t *testing.T) {
+// defaults.tasks (the seed a new repository's tasks: copied from) moves to
+// the global task.yaml's top level, the base layer nerv-task reads, keys
+// without the "defaults.tasks." prefix.
+func TestUserTaskYAML_DefaultsTasksMovesToTheTopLevel(t *testing.T) {
 	w := taskYAMLWorld(t)
 	w.write(w.userPaths().UserConfig, "defaults:\n  tasks:\n    provider: teamwork\n    providers:\n      teamwork:\n        project_id: 1\n")
 
@@ -110,7 +110,7 @@ func TestUserTaskYAML_DefaultsTasksMovesUnderDefaults(t *testing.T) {
 	w.migrate(o)
 
 	got := yamlMap(t, w.read(o.TaskYAMLHome))
-	want := yamlMap(t, "defaults:\n  provider: teamwork\n  providers:\n    teamwork:\n      project_id: 1\n")
+	want := yamlMap(t, "provider: teamwork\nproviders:\n  teamwork:\n    project_id: 1\n")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("task.yaml =\n%s\nwant %v", w.read(o.TaskYAMLHome), want)
 	}
@@ -230,9 +230,7 @@ func TestUserTaskYAML_QuotedLookalikesStayStrings(t *testing.T) {
 			o := w.taskYAMLOptions(true)
 			o.RepoRoot = ""
 			w.migrate(o)
-			got := yamlMap(t, w.read(o.TaskYAMLHome))
-			defaults, _ := got["defaults"].(map[string]any)
-			assertStringsKept(t, defaults, v)
+			assertStringsKept(t, yamlMap(t, w.read(o.TaskYAMLHome)), v)
 		})
 	}
 }

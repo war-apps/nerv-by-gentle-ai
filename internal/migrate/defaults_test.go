@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/war-apps/nerv-by-gentle-ai/internal/migrate"
@@ -37,49 +38,44 @@ func userOnly(w world) migrate.Options {
 	return migrate.Options{Home: w.home, User: true, Now: now}
 }
 
-// nerv migrate --user moves the user file's run-time task, release and
-// deploy keys under defaults:, keeps the personal ones where they are,
-// backs the file up, and a second run changes nothing.
-func TestUserDefaults_RunTimeKeysMoveUnderDefaults(t *testing.T) {
+// nerv migrate --user, with both tools installed, moves the user file's
+// task, release and deploy keys (run-time and personal alike) to the top
+// level of the tools' global files, keeps the rest and its comments, backs
+// the user file up, and a second run changes nothing.
+func TestUserDefaults_RunTimeKeysMoveToTheToolFiles(t *testing.T) {
 	w := userWorld(t, "# my config\ngit:\n  worktree: ask\ntasks:\n  provider: teamwork\n  timer_store: ~/t.json\n  events:\n    run.closed: off\n  providers:\n    teamwork:\n      assignee_id: 7\n      project_id: 1\nrelease:\n  build: bash\ndeploy:\n  host: github\n  providers:\n    ssh-compose:\n      ssh_auth: key\n", "")
 	userPath := w.userPaths().UserConfig
+	o := w.bothToolsUserOptions()
 
-	p, backups := w.migrate(userOnly(w))
-	got := yamlMap(t, w.read(userPath))
-	want := yamlMap(t, `
-git: {worktree: ask}
-tasks:
-  timer_store: ~/t.json
-  providers: {teamwork: {assignee_id: 7}}
-deploy:
-  providers: {ssh-compose: {ssh_auth: key}}
-defaults:
-  tasks:
-    provider: teamwork
-    events: {run.closed: "off"}
-    providers: {teamwork: {project_id: 1}}
-  release: {build: bash}
-  deploy: {host: github}
-`)
-	if !reflect.DeepEqual(got, want) {
+	p, backups := w.migrate(o)
+	if got, want := yamlMap(t, w.read(userPath)), yamlMap(t, "git: {worktree: ask}\n"); !reflect.DeepEqual(got, want) {
 		t.Errorf("user config =\n%s\nwant the map %v", w.read(userPath), want)
 	}
 	contains(t, "the user config", w.read(userPath), "# my config\n")
-	if len(backups) != 1 || filepath.Dir(backups[0]) != filepath.Dir(userPath) {
-		t.Errorf("backups = %v, want one next to %s", backups, userPath)
-	} else if data, err := os.ReadFile(backups[0]); err != nil || !anyContains([]string{string(data)}, "  provider: teamwork\n") {
-		t.Errorf("the backup does not hold the old file: %v", err)
+	checks := []struct{ path, want string }{
+		{o.TaskYAMLHome, "provider: teamwork\ntimer_store: ~/t.json\nevents: {run.closed: \"off\"}\nproviders: {teamwork: {assignee_id: 7, project_id: 1}}\n"},
+		{o.ReleaseYAMLHome, "release: {build: bash}\ndeploy: {host: github, providers: {ssh-compose: {ssh_auth: key}}}\n"},
 	}
-	for _, note := range []string{
-		"user config: tasks.provider, tasks.events, tasks.providers.teamwork.project_id moved under defaults.tasks",
-		"user config: release.build moved under defaults.release",
-		"user config: deploy.host moved under defaults.deploy",
-	} {
-		if !anyContains(p.Notes, note) {
-			t.Errorf("no note %q in %q", note, p.Notes)
+	for _, c := range checks {
+		if got, want := yamlMap(t, w.read(c.path)), yamlMap(t, c.want); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s =\n%s\nwant the map %v", c.path, w.read(c.path), want)
 		}
 	}
-	if again := w.plan(userOnly(w)); !again.Empty() {
+	var userBackups []string
+	for _, b := range backups {
+		if filepath.Dir(b) == filepath.Dir(userPath) && strings.HasPrefix(filepath.Base(b), filepath.Base(userPath)) {
+			userBackups = append(userBackups, b)
+		}
+	}
+	if len(userBackups) != 1 {
+		t.Errorf("backups = %v, want one of %s", backups, userPath)
+	} else if data, err := os.ReadFile(userBackups[0]); err != nil || !anyContains([]string{string(data)}, "  provider: teamwork\n") {
+		t.Errorf("the backup does not hold the old file: %v", err)
+	}
+	if !anyContains(p.Notes, "tasks.provider") || !anyContains(p.Notes, o.TaskYAMLHome) {
+		t.Errorf("no note about the moved task keys in %q", p.Notes)
+	}
+	if again := w.plan(o); !again.Empty() {
 		t.Errorf("a second run has changes: %s", migrate.Render(again))
 	}
 }
@@ -118,16 +114,17 @@ func TestUserDefaults_PersonalKeysAndSeedsStay(t *testing.T) {
 	}
 }
 
-// A section whose defaults: are already set is left for the user to merge,
-// reported, and the file is not changed.
-func TestUserDefaults_ExistingDefaultsAreNotOverwritten(t *testing.T) {
+// Without nerv-task the user file is not changed: its sections stay, and
+// the run says so (TestUser_ToolNotInstalledLeavesSection covers the
+// warning's wording).
+func TestUserDefaults_KeptWithoutTheTools(t *testing.T) {
 	text := "tasks:\n  provider: teamwork\ndefaults:\n  tasks:\n    provider: other\n"
 	w := userWorld(t, text, "")
 	p, _ := w.migrate(userOnly(w))
 	if got := w.read(w.userPaths().UserConfig); got != text {
 		t.Errorf("user config changed:\n%s", got)
 	}
-	if !anyContains(p.Warnings, "user config: tasks.provider: kept, defaults.tasks is already set; merge it into defaults.tasks by hand") {
+	if !anyContains(p.Warnings, "user config: tasks:, defaults.tasks: kept: nerv-task is not installed") {
 		t.Errorf("no warning in %q", p.Warnings)
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -33,11 +34,12 @@ Moves a repository (and, with --user, your user configuration) from nerv
   - personal settings in the project file (models, and every provider key
     of user scope) move to the user config with --user, and are reported
     otherwise;
-  - with --user, the user config's tasks:, release: and deploy: keys,
-    which apply from the project file only, move under defaults.<section>
-    (the defaults the setup commands copy into a project); the personal
-    ones stay: provider keys of user scope, tasks.timer_store,
-    tasks.stale_after_hours and tasks.rounding_minutes;
+  - with --user, the user config's tasks:, release: and deploy: sections
+    and their defaults.<section> seeds move to the top level of the
+    tool's global file (task.yaml for nerv-task, release.yaml for
+    nerv-release), the base every repository reads; a key the tool's file
+    already sets is kept and reported, and a tool that is not installed
+    keeps its sections in the user config;
   - a project file without tasks.provider gets the user's
     (defaults.tasks.provider, or the user tasks.provider), so a repository
     that relied on it keeps its provider;
@@ -51,7 +53,9 @@ Moves a repository (and, with --user, your user configuration) from nerv
     .ai-workflow/release.yaml (the user config's to the global
     release.yaml, with --user), leaves a deploy-<name> provider where it
     is, and, once its steps are written, runs nerv-release migrate --cwd
-    <repository> (and nerv-release migrate --user), which converts them;
+    <repository> (and nerv-release migrate --user), which converts them
+    (with --skip-personal: it has no terminal, and the personal keys are
+    offered afterwards, on a terminal);
     a later run runs nerv-release migrate again while release.yaml
     still holds an older section (when it failed or refused before);
     without nerv-release, nerv migrate refuses, naming the file, the
@@ -70,6 +74,12 @@ Moves a repository (and, with --user, your user configuration) from nerv
     ssh_key_file, ssh_known_hosts, ssh_connect_timeout) and its
     defaults.release:/defaults.deploy: seeds to the global release.yaml;
     a personal key in the project file is never moved, and is reported;
+  - in a repository, each installed tool whose own repository file still
+    has keys to clean up (nerv-task migrate --dry-run --json, nerv-release
+    migrate --json) then runs its own migrate --cwd <repository> on this
+    terminal, which moves its personal keys to its git-ignored
+    *.local.yaml on your yes; without a terminal, and with --dry-run,
+    nerv migrate only names those runs;
   - each in-flight FULL openspec/changes/<change>/ becomes
     odd/tasks/<change>.md and its run files odd/<change>/nerv/; a DIRECT or
     LIGHT one moves whole to .nerv/runs/<change>/ with no ODD document; the
@@ -84,10 +94,12 @@ updates, moves or deletes, and what for; then how the configuration
 changes, what to check by hand, and the nerv install line for the
 tools the repository uses. Every file
 it changes or removes is backed up first (the repository's under
-.nerv/backups/migrate-<timestamp>/, the user config's next to it). When a
-step fails, every change already made is rolled back. A run interrupted
-before it could roll back is finished by the next one. A second run changes
-nothing.
+.nerv/backups/migrate-<timestamp>/, the user config's next to it). When
+one of its own steps fails, every change it already made is rolled back. A
+run interrupted before it could roll back is finished by the next one. A
+second run changes nothing. The tools' own migrate runs come after nerv's
+steps are written, each with its own backups, and are not rolled back with
+them.
 
 Flags:
   --dry-run      List the steps; write nothing
@@ -104,8 +116,9 @@ A dry run does not run nerv-release migrate: it says it would.
 Exit codes: 0 migrated, nothing to migrate, or a dry run; 1 refused (not a
 repository, both the old and the new file exist, an older release or
 deploy section without nerv-release, nerv-release migrate refusing the
-sections moved to release.yaml, a lock still held); 2 usage or
-environment error (nerv-release migrate failing or not starting too).
+sections moved to release.yaml, a lock still held, a tool's own migrate
+exiting 1); 2 usage or environment error (nerv-release migrate, or a
+tool's own migrate, failing otherwise or not starting too).
 `
 
 func runMigrate(args []string, stdout, stderr io.Writer, opts options) int {
@@ -227,7 +240,9 @@ func releaseMigrateRuns(plan *migrate.Plan, o migrate.Options) []releaseMigrateR
 		return path != "" && slices.ContainsFunc(plan.Changes, func(c migrate.Change) bool { return c.Path == path })
 	}
 	if plan.LegacyReleaseRepo || writes(o.ReleaseYAMLRepo) {
-		args := []string{"migrate", "--cwd", o.RepoRoot}
+		// The hand-off has no terminal: its personal-key step would drop
+		// the keys unasked, so runToolMigrations offers it afterwards.
+		args := []string{"migrate", "--skip-personal", "--cwd", o.RepoRoot}
 		if o.User {
 			args = append(args, "--user")
 		}
@@ -236,15 +251,19 @@ func releaseMigrateRuns(plan *migrate.Plan, o migrate.Options) []releaseMigrateR
 	if plan.LegacyReleaseUser || writes(o.ReleaseYAMLHome) {
 		args := []string{"migrate"}
 		if o.RepoRoot != "" {
-			args = append(args, "--cwd", o.RepoRoot)
+			args = append(args, "--skip-personal", "--cwd", o.RepoRoot)
 		}
 		runs = append(runs, releaseMigrateRun{append(args, "--user"), o.ReleaseYAMLHome})
 	}
 	return runs
 }
 
-// line is the run as a user types it.
-func (r releaseMigrateRun) line() string { return "nerv-release " + strings.Join(r.args, " ") }
+// line is the run as a user types it: without --skip-personal, since run
+// by hand on a terminal nerv-release asks for each personal key.
+func (r releaseMigrateRun) line() string {
+	args := slices.DeleteFunc(slices.Clone(r.args), func(a string) bool { return a == "--skip-personal" })
+	return "nerv-release " + strings.Join(args, " ")
+}
 
 // runReleaseMigrate runs nerv-release (at binary) for r, printing its
 // output, and maps its exit code (S5): 1, nerv-release migrate refusing
@@ -364,6 +383,104 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 		args := []string{"--tools", strings.Join(plan.Tools, ","), "--no-configure"}
 		if code := runInstall(args, stdout, stderr, opts); code != 0 {
 			return &exitError{code}
+		}
+	}
+	if top == "" {
+		return nil
+	}
+	return runToolMigrations(ctx, opts, home, top, dryRun, stdout, stderr)
+}
+
+// toolMigration is one tool's own repository migration: its repository
+// file, the arguments of its pending check (run captured, through
+// opts.Runner) and whether its output says something is pending.
+type toolMigration struct {
+	name    string
+	file    string
+	check   []string
+	pending func(out []byte) bool
+}
+
+// toolMigrations are the installed tools' repository clean-ups nerv
+// migrate runs after its own (S3): each moves its file's personal keys to
+// its own local file, asking at the terminal.
+var toolMigrations = []toolMigration{
+	{"nerv-task", taskYAMLTool, []string{"migrate", "--dry-run", "--json"}, func(out []byte) bool {
+		var rep struct {
+			Changes []json.RawMessage `json:"changes"`
+		}
+		return json.Unmarshal(out, &rep) == nil && len(rep.Changes) > 0
+	}},
+	{"nerv-release", releaseYAMLTool, []string{"migrate", "--json"}, func(out []byte) bool {
+		var rep struct {
+			Pending bool `json:"pending"`
+		}
+		return json.Unmarshal(out, &rep) == nil && rep.Pending
+	}},
+}
+
+// pendingTool is an installed tool whose repository file has keys to
+// clean up, with where it is installed.
+type pendingTool struct {
+	toolMigration
+	bin string
+}
+
+// line is the run that cleans the tool's repository file at top up.
+func (p pendingTool) line(top string) string { return p.name + " migrate --cwd " + top }
+
+// pendingToolMigrations are the installed tools whose repository file at
+// top has keys to clean up. A check that fails, times out or cannot be
+// read counts as nothing pending.
+func pendingToolMigrations(ctx context.Context, opts options, home, top string) []pendingTool {
+	var out []pendingTool
+	for _, m := range toolMigrations {
+		bin := catalogueToolPath(ctx, opts, home, m.name)
+		if bin == "" {
+			continue
+		}
+		stdout, _, code, err := opts.Runner.Run(ctx, bin, append(slices.Clone(m.check), "--cwd", top)...)
+		if err != nil || code != 0 || !m.pending([]byte(stdout)) {
+			continue
+		}
+		out = append(out, pendingTool{m, bin})
+	}
+	return out
+}
+
+// runToolMigrations runs, for each installed tool whose repository file
+// at top has something to clean up, `<tool> migrate --cwd <top>` with
+// this terminal (its questions reach the user); a dry run only names
+// them.
+func runToolMigrations(ctx context.Context, opts options, home, top string, dryRun bool, stdout, stderr io.Writer) error {
+	runBinary := opts.RunBinary
+	if runBinary == nil {
+		runBinary = execBinary
+	}
+	for _, p := range pendingToolMigrations(ctx, opts, home, top) {
+		line := p.line(top)
+		if dryRun {
+			fmt.Fprintf(stdout, "\nnerv migrate would then run %s: its repository file has keys to clean up\n", line)
+			continue
+		}
+		if opts.IsTerminal == nil || !opts.IsTerminal() {
+			// Nobody could answer its questions: the tool would drop the
+			// personal keys unasked.
+			fmt.Fprintf(stdout, "\nnerv migrate: .ai-workflow/%s.yaml has keys to clean up: run %s in a terminal, which asks before copying each to your local file\n", p.file, line)
+			continue
+		}
+		fmt.Fprintf(stdout, "\nnerv migrate: running %s\n", line)
+		code, err := runBinary(ctx, p.bin, []string{"migrate", "--cwd", top}, stdout, stderr)
+		if err != nil {
+			fmt.Fprintf(stderr, "nerv migrate: %s could not run: %v: fix what it reports, then run %s\n", line, err, line)
+			return &exitError{2}
+		}
+		if code != 0 {
+			fmt.Fprintf(stderr, "nerv migrate: %s failed (exit %d): fix what it reports, then run %s\n", line, code, line)
+			if code == 1 {
+				return &exitError{1}
+			}
+			return &exitError{2}
 		}
 	}
 	return nil

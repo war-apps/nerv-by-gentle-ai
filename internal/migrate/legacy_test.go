@@ -182,8 +182,7 @@ func TestLegacy_UserBashTargetsMoveToTheGlobalReleaseYAML(t *testing.T) {
 		if !anyContains(p.Notes, "nerv-release migrate") {
 			t.Errorf("no note names nerv-release migrate: %q", p.Notes)
 		}
-		defaults, _ := yamlMap(t, w.read(o.ReleaseYAMLHome))["defaults"].(map[string]any)
-		deploy, _ := defaults["deploy"].(map[string]any)
+		deploy, _ := yamlMap(t, w.read(o.ReleaseYAMLHome))["deploy"].(map[string]any)
 		if !reflect.DeepEqual(deploy["targets"], want) {
 			t.Errorf("global release.yaml =\n%s", w.read(o.ReleaseYAMLHome))
 		}

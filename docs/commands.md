@@ -186,7 +186,9 @@ Moves a repository from nerv 4.2.0 or 5.0.0-alpha.1 to this version, once:
   converted by nerv-release: when it is installed, `nerv migrate` moves
   those sections, as they are, to `release.yaml` and then runs
   `nerv-release migrate --cwd <repository>` (`--user` for the user
-  config's), which converts them (not on `--dry-run`; its refusal is exit
+  config's), which converts them (with `--skip-personal`, since it runs
+  with no terminal: the personal keys are offered afterwards, as below;
+  not on `--dry-run`; its refusal is exit
   1, any other failure exit 2; a later run runs it again while
   `release.yaml` still holds an older section); without it, they are refused, naming
   `nerv install --tools nerv-release` (see
@@ -204,14 +206,22 @@ Moves a repository from nerv 4.2.0 or 5.0.0-alpha.1 to this version, once:
   `%AppData%\ai-workflow\task.yaml` on Windows), both keyed without the
   `tasks.`/`defaults.tasks.` prefix;
 - when nerv-release is installed, `release:` and `deploy:` move to
-  nerv-release's own `release.yaml` files, every key at the same path
-  (nerv-release reads `release:`, `deploy:`, `defaults.release:` and
-  `defaults.deploy:` under the same names): the project file's `release:`
-  and `deploy:` to `.ai-workflow/release.yaml`, and, with `--user`, the
-  user config's personal deploy keys
-  (`deploy.providers.ssh-compose.{infisical_domain, ssh_auth, ssh_key_file, ssh_known_hosts, ssh_connect_timeout}`)
-  and its `defaults.release:`/`defaults.deploy:` seeds to the global
-  `release.yaml` (next to the user `config.yaml`);
+  nerv-release's own `release.yaml` files, every key at the same path:
+  the project file's `release:` and `deploy:` to
+  `.ai-workflow/release.yaml`, and, with `--user`, the user config's
+  `release:`/`deploy:` sections and its `defaults.release:`/`defaults.deploy:`
+  seeds to the top level of the global `release.yaml` (next to the user
+  `config.yaml`); a section whose tool is not installed stays where it
+  is, with a warning;
+- in a repository, each installed tool whose own repository file still
+  has keys to clean up (`nerv-task migrate --dry-run --json`,
+  `nerv-release migrate --json`) then runs its own
+  `migrate --cwd <repository>` on this terminal, which moves its personal
+  keys to its git-ignored `*.local.yaml` on your yes; without a terminal
+  (nobody could answer, and the tool would drop the keys unasked), and
+  with `--dry-run`, `nerv migrate` only names those runs; a tool's exit 1
+  is `nerv migrate`'s exit 1, any other failure exit 2, and nerv's own
+  steps, already written, stay;
 - `.nerv/.gitignore` is created.
 
 `--user` also moves `~/.claude/nerv/nerv.yaml`, or the user `config.yml`,
@@ -555,7 +565,13 @@ full protocol itself; the header has the session load the orchestrator
 skill instead; when gentle-ai has a newer release of the major NERV
 supports, it adds one line naming it and `nerv upgrade` (the hidden
 `nerv update-notice`, which looks the release up at most once a day,
-within 5 seconds, caching it in `~/.nerv/update-check.json`) — and
+within 5 seconds, caching it in `~/.nerv/update-check.json`); when the
+repository's configuration needs a clean-up (`.ai-workflow/config.yaml`
+for `nerv migrate`, or an installed tool's `task.yaml`/`release.yaml`
+with keys to clean up), it adds one line naming those files and telling
+the session to offer `nerv migrate` (the hidden `nerv migrate-notice`,
+silent otherwise and within 3 seconds; `nerv doctor` names the same
+files in its migration row) — and
 `nerv-engram-project.sh` ensures the Engram project context for the
 current repository is set up. See
 [`plugin/hooks/hooks.json`](../plugin/hooks/hooks.json).

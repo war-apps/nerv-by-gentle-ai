@@ -72,7 +72,7 @@ func moveUserTaskYAML(p *Plan, o Options, u *userState) error {
 	if err != nil {
 		return err
 	}
-	migratedDefaults, err := migrateSection(p, u.doc, "defaults.tasks", taskDoc, "defaults", "user config", "the global task.yaml", nil)
+	migratedDefaults, err := migrateSection(p, u.doc, "defaults.tasks", taskDoc, "", "user config", "the global task.yaml", nil)
 	if err != nil {
 		return err
 	}
@@ -81,6 +81,7 @@ func moveUserTaskYAML(p *Plan, o Options, u *userState) error {
 	}
 	removeMigrated(u.doc, "tasks", migratedTasks)
 	removeMigrated(u.doc, "defaults.tasks", migratedDefaults)
+	removeEmptyDefaults(u.doc)
 	text := taskDoc.String()
 	if err := verifyMigratedYAML(o.TaskYAMLHome, text); err != nil {
 		return err
@@ -94,9 +95,17 @@ func moveUserTaskYAML(p *Plan, o Options, u *userState) error {
 		p.note("user config: %s moved to %s", strings.Join(migratedTasks, ", "), o.TaskYAMLHome)
 	}
 	if len(migratedDefaults) > 0 {
-		p.note("user config: %s moved to %s under defaults:", strings.Join(migratedDefaults, ", "), o.TaskYAMLHome)
+		p.note("user config: %s moved to the top level of %s", strings.Join(migratedDefaults, ", "), o.TaskYAMLHome)
 	}
 	return nil
+}
+
+// removeEmptyDefaults removes doc's defaults: block once the moves left
+// it empty.
+func removeEmptyDefaults(doc *config.Document) {
+	if root, err := parseYAML(doc.String()); err == nil && isEmptyNode(mapping(root, workflowconfig.DefaultsKey)) {
+		doc.Remove(workflowconfig.DefaultsKey)
+	}
 }
 
 // migrateSection moves every leaf of src's srcSection (see sectionLeaves)

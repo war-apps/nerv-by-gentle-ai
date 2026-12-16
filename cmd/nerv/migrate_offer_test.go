@@ -16,6 +16,11 @@ import (
 // defaults.deploy seed belong in nerv-release's global release.yaml.
 const releaseUserConfig = "deploy:\n  providers:\n    ssh-compose:\n      ssh_auth: key\ndefaults:\n  deploy:\n    host: github\n"
 
+// releaseGlobalMigrated is the global release.yaml nerv migrate --user
+// writes from releaseUserConfig: the seed at its top level, the base
+// layer nerv-release reads.
+const releaseGlobalMigrated = "deploy:\n  providers:\n    ssh-compose:\n      ssh_auth: key\n  host: github\n"
+
 // taskUserConfig is a user config.yaml whose personal tasks: key belongs
 // in nerv-task's global task.yaml.
 const taskUserConfig = "tasks:\n  timer_store: ~/t.json\n"
@@ -82,7 +87,7 @@ func TestInstall_OffersMigrateWhenAToolsSectionsArePending_Yes(t *testing.T) {
 		"Run nerv migrate --user now? [y/N]: ",
 		"nerv migrate: ")
 	global := filepath.Join(filepath.Dir(user), "release.yaml")
-	if got, want := readFile(t, global), releaseUserConfig; got != want {
+	if got, want := readFile(t, global), releaseGlobalMigrated; got != want {
 		t.Errorf("release.yaml:\n%s\nwant:\n%s", got, want)
 	}
 	if rest := readFile(t, user); strings.Contains(rest, "ssh_auth") || strings.Contains(rest, "host: github") {
@@ -186,7 +191,7 @@ func TestUpgrade_OffersMigrateWhenAToolsSectionsArePending(t *testing.T) {
 			t.Fatalf("exit %d, stderr %q\n%s", code, errOut, out)
 		}
 		contains(t, "the output", out, "Run nerv migrate --user now? [y/N]: ")
-		if got := readFile(t, filepath.Join(filepath.Dir(user), "release.yaml")); got != releaseUserConfig {
+		if got := readFile(t, filepath.Join(filepath.Dir(user), "release.yaml")); got != releaseGlobalMigrated {
 			t.Errorf("release.yaml:\n%s", got)
 		}
 	})

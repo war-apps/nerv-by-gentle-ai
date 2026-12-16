@@ -62,6 +62,10 @@ HEADER
   # nerv is not on PATH or the check fails.
   if command -v nerv >/dev/null 2>&1; then
     nerv update-notice 2>/dev/null || true
+    # One line when the repository's configuration needs nerv migrate's
+    # clean-up (nerv's own file or an installed tool's), telling the
+    # session to offer it; silent otherwise and on any failure.
+    nerv migrate-notice 2>/dev/null || true
   fi
 
   return 0

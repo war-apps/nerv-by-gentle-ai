@@ -182,6 +182,9 @@ func run(args []string, stdout, stderr io.Writer, opts options) int {
 	case "update-notice":
 		// Hidden: the SessionStart hook's update check.
 		return runUpdateNotice(args[1:], stdout, stderr, opts)
+	case "migrate-notice":
+		// Hidden: the SessionStart hook's repository clean-up check.
+		return runMigrateNotice(args[1:], stdout, stderr, opts)
 	default:
 		fmt.Fprint(stderr, usage)
 		return 2
