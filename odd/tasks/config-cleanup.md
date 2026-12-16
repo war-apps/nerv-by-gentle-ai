@@ -61,3 +61,8 @@ Route evidence: the tasks run one after another and each depends on the kit, so 
       - `FoldDefaults` drops a non-mapping `defaults:` without reporting it;
       - nerv-release partial-failure output.
   - Open, waiting for the user: C1's legacy hand-off. nerv runs `nerv-release migrate --cwd <top>` through the runner, with no terminal, so the new personal step drops the repository's personal keys unasked.
+- L14 (2026-12-16): user chose "--skip-personal flag (Recommended)" for C1's hand-off. Done:
+  - nerv-release a214f05 adds `migrate --skip-personal`, which also applies with `--json`.
+  - nerv 648d40c passes `--skip-personal` in the hand-off and no longer skips nerv-release's own run afterwards. The printed command omits the flag.
+  - Cost: an older nerv-release that lacks the flag makes the hand-off fail with exit 2. This is noted in the CHANGELOG.
+  - The gates pass in nerv-release and in nerv.
