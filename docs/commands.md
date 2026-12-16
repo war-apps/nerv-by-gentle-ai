@@ -186,7 +186,9 @@ Moves a repository from nerv 4.2.0 or 5.0.0-alpha.1 to this version, once:
   converted by nerv-release: when it is installed, `nerv migrate` moves
   those sections, as they are, to `release.yaml` and then runs
   `nerv-release migrate --cwd <repository>` (`--user` for the user
-  config's), which converts them (not on `--dry-run`; its refusal is exit
+  config's), which converts them (with `--skip-personal`, since it runs
+  with no terminal: the personal keys are offered afterwards, as below;
+  not on `--dry-run`; its refusal is exit
   1, any other failure exit 2; a later run runs it again while
   `release.yaml` still holds an older section); without it, they are refused, naming
   `nerv install --tools nerv-release` (see

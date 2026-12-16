@@ -53,7 +53,9 @@ Moves a repository (and, with --user, your user configuration) from nerv
     .ai-workflow/release.yaml (the user config's to the global
     release.yaml, with --user), leaves a deploy-<name> provider where it
     is, and, once its steps are written, runs nerv-release migrate --cwd
-    <repository> (and nerv-release migrate --user), which converts them;
+    <repository> (and nerv-release migrate --user), which converts them
+    (with --skip-personal: it has no terminal, and the personal keys are
+    offered afterwards, on a terminal);
     a later run runs nerv-release migrate again while release.yaml
     still holds an older section (when it failed or refused before);
     without nerv-release, nerv migrate refuses, naming the file, the
@@ -238,7 +240,9 @@ func releaseMigrateRuns(plan *migrate.Plan, o migrate.Options) []releaseMigrateR
 		return path != "" && slices.ContainsFunc(plan.Changes, func(c migrate.Change) bool { return c.Path == path })
 	}
 	if plan.LegacyReleaseRepo || writes(o.ReleaseYAMLRepo) {
-		args := []string{"migrate", "--cwd", o.RepoRoot}
+		// The hand-off has no terminal: its personal-key step would drop
+		// the keys unasked, so runToolMigrations offers it afterwards.
+		args := []string{"migrate", "--skip-personal", "--cwd", o.RepoRoot}
 		if o.User {
 			args = append(args, "--user")
 		}
@@ -247,15 +251,19 @@ func releaseMigrateRuns(plan *migrate.Plan, o migrate.Options) []releaseMigrateR
 	if plan.LegacyReleaseUser || writes(o.ReleaseYAMLHome) {
 		args := []string{"migrate"}
 		if o.RepoRoot != "" {
-			args = append(args, "--cwd", o.RepoRoot)
+			args = append(args, "--skip-personal", "--cwd", o.RepoRoot)
 		}
 		runs = append(runs, releaseMigrateRun{append(args, "--user"), o.ReleaseYAMLHome})
 	}
 	return runs
 }
 
-// line is the run as a user types it.
-func (r releaseMigrateRun) line() string { return "nerv-release " + strings.Join(r.args, " ") }
+// line is the run as a user types it: without --skip-personal, since run
+// by hand on a terminal nerv-release asks for each personal key.
+func (r releaseMigrateRun) line() string {
+	args := slices.DeleteFunc(slices.Clone(r.args), func(a string) bool { return a == "--skip-personal" })
+	return "nerv-release " + strings.Join(args, " ")
+}
 
 // runReleaseMigrate runs nerv-release (at binary) for r, printing its
 // output, and maps its exit code (S5): 1, nerv-release migrate refusing
@@ -380,9 +388,7 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 	if top == "" {
 		return nil
 	}
-	// nerv-release migrate already ran on this repository for the hand-off.
-	skipRelease := len(handOff) > 0
-	return runToolMigrations(ctx, opts, home, top, dryRun, skipRelease, stdout, stderr)
+	return runToolMigrations(ctx, opts, home, top, dryRun, stdout, stderr)
 }
 
 // toolMigration is one tool's own repository migration: its repository
@@ -425,13 +431,10 @@ func (p pendingTool) line(top string) string { return p.name + " migrate --cwd "
 
 // pendingToolMigrations are the installed tools whose repository file at
 // top has keys to clean up. A check that fails, times out or cannot be
-// read counts as nothing pending; skipRelease leaves nerv-release out.
-func pendingToolMigrations(ctx context.Context, opts options, home, top string, skipRelease bool) []pendingTool {
+// read counts as nothing pending.
+func pendingToolMigrations(ctx context.Context, opts options, home, top string) []pendingTool {
 	var out []pendingTool
 	for _, m := range toolMigrations {
-		if m.name == "nerv-release" && skipRelease {
-			continue
-		}
 		bin := catalogueToolPath(ctx, opts, home, m.name)
 		if bin == "" {
 			continue
@@ -449,12 +452,12 @@ func pendingToolMigrations(ctx context.Context, opts options, home, top string, 
 // at top has something to clean up, `<tool> migrate --cwd <top>` with
 // this terminal (its questions reach the user); a dry run only names
 // them.
-func runToolMigrations(ctx context.Context, opts options, home, top string, dryRun, skipRelease bool, stdout, stderr io.Writer) error {
+func runToolMigrations(ctx context.Context, opts options, home, top string, dryRun bool, stdout, stderr io.Writer) error {
 	runBinary := opts.RunBinary
 	if runBinary == nil {
 		runBinary = execBinary
 	}
-	for _, p := range pendingToolMigrations(ctx, opts, home, top, skipRelease) {
+	for _, p := range pendingToolMigrations(ctx, opts, home, top) {
 		line := p.line(top)
 		if dryRun {
 			fmt.Fprintf(stdout, "\nnerv migrate would then run %s: its repository file has keys to clean up\n", line)

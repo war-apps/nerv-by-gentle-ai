@@ -12,7 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `nerv migrate` runs, in a repository, each installed tool's own
   `migrate --cwd <repository>` when its repository file has keys to clean
   up, so nerv-task and nerv-release move their personal keys to their
-  git-ignored local files on your yes; `--dry-run` names those runs.
+  git-ignored local files on your yes; without a terminal, and with
+  `--dry-run`, it only names those runs. The hand-off of an older nerv's
+  release sections runs `nerv-release migrate --skip-personal`, which
+  needs a nerv-release that knows that flag.
 - The SessionStart hook prints one line when the repository's
   configuration needs a clean-up, telling the session to offer
   `nerv migrate` (hidden `nerv migrate-notice`); `nerv doctor` names the

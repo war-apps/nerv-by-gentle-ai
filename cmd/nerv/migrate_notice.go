@@ -31,7 +31,7 @@ func repoCleanupPending(ctx context.Context, opts options, home, top string) []s
 	if !plan.Empty() || plan.LegacyReleaseRepo {
 		names = append(names, ".ai-workflow/config.yaml")
 	}
-	for _, p := range pendingToolMigrations(ctx, opts, home, top, false) {
+	for _, p := range pendingToolMigrations(ctx, opts, home, top) {
 		rel, err := filepath.Rel(top, aiworkflow.ProjectConfigPath(top, p.file))
 		if err != nil {
 			return nil

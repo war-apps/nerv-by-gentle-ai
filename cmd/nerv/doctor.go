@@ -359,7 +359,7 @@ func (d *doctorRun) migration(top string) {
 	ctx, cancel := context.WithTimeout(d.ctx, migrateNoticeTimeout)
 	defer cancel()
 	var tools []string
-	for _, p := range pendingToolMigrations(ctx, d.opts, d.home, top, false) {
+	for _, p := range pendingToolMigrations(ctx, d.opts, d.home, top) {
 		rel, _ := filepath.Rel(top, aiworkflow.ProjectConfigPath(top, p.file))
 		tools = append(tools, filepath.ToSlash(rel)+" has keys to clean up ("+p.name+" migrate)")
 	}

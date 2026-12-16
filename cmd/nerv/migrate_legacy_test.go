@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -66,13 +68,13 @@ func yamlSection(t *testing.T, text, section string) any {
 // nerv-release migrate --cwd <top>, printing its output.
 func TestMigrate_LegacySectionsAreHandedToNervReleaseMigrate(t *testing.T) {
 	_, top, opts := legacyRepo(t, legacyShip, true)
-	scriptReleaseMigrate(opts, runnertest.Response{Stdout: "nerv-release migrate: ship: converted\n"}, "--cwd", top)
+	scriptReleaseMigrate(opts, runnertest.Response{Stdout: "nerv-release migrate: ship: converted\n"}, "--skip-personal", "--cwd", top)
 
 	code, out, errOut := runMigrateCLI(t, opts)
 	if code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
 	}
-	if got, want := releaseMigrateCalls(opts), []string{"migrate --cwd " + top}; !slices.Equal(got, want) {
+	if got, want := releaseMigrateCalls(opts), []string{"migrate --skip-personal --cwd " + top}; !slices.Equal(got, want) {
 		t.Errorf("nerv-release calls = %q, want %q", got, want)
 	}
 	release := readFile(t, filepath.Join(top, ".ai-workflow", "release.yaml"))
@@ -109,7 +111,7 @@ func TestMigrate_NervReleaseMigrateFailureIsPropagated(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, top, opts := legacyRepo(t, legacyShip, true)
-			scriptReleaseMigrate(opts, c.response, "--cwd", top)
+			scriptReleaseMigrate(opts, c.response, "--skip-personal", "--cwd", top)
 			code, out, errOut := runMigrateCLI(t, opts)
 			if code != c.code || !strings.Contains(errOut, c.want) {
 				t.Fatalf("exit %d, want %d naming %q\n%s\n%s", code, c.code, c.want, out, errOut)
@@ -153,7 +155,7 @@ func TestMigrate_AnyMovedSectionRunsNervReleaseMigrate(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
 	}
-	if calls := releaseMigrateCalls(opts); len(calls) != 1 || calls[0] != "migrate --cwd "+top {
+	if calls := releaseMigrateCalls(opts); len(calls) != 1 || calls[0] != "migrate --skip-personal --cwd "+top {
 		t.Errorf("nerv-release migrate calls = %q, want one for the repository", calls)
 	}
 }
@@ -179,7 +181,7 @@ func TestMigrate_UserLegacySectionRunsNervReleaseMigrateUser(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
 	}
-	if got, want := releaseMigrateCalls(opts), []string{"migrate --cwd " + top + " --user"}; !slices.Equal(got, want) {
+	if got, want := releaseMigrateCalls(opts), []string{"migrate --skip-personal --cwd " + top + " --user"}; !slices.Equal(got, want) {
 		t.Errorf("nerv-release calls = %q, want %q", got, want)
 	}
 }
@@ -212,7 +214,7 @@ func TestMigrate_LegacyDeployProviderAloneRunsNervReleaseMigrate(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
 	}
-	if got, want := releaseMigrateCalls(opts), []string{"migrate --cwd " + top}; !slices.Equal(got, want) {
+	if got, want := releaseMigrateCalls(opts), []string{"migrate --skip-personal --cwd " + top}; !slices.Equal(got, want) {
 		t.Errorf("nerv-release calls = %q, want %q", got, want)
 	}
 	if _, err := os.Stat(filepath.Join(top, ".ai-workflow", "providers", "deploy-k8s", "provider.yaml")); err != nil {
@@ -231,7 +233,7 @@ func TestMigrate_UserRunsOneNervReleaseMigrateForBothScopes(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
 	}
-	if got, want := releaseMigrateCalls(opts), []string{"migrate --cwd " + top + " --user"}; !slices.Equal(got, want) {
+	if got, want := releaseMigrateCalls(opts), []string{"migrate --skip-personal --cwd " + top + " --user"}; !slices.Equal(got, want) {
 		t.Errorf("nerv-release calls = %q, want %q", got, want)
 	}
 }
@@ -242,18 +244,18 @@ func TestMigrate_UserRunsOneNervReleaseMigrateForBothScopes(t *testing.T) {
 // sections release.yaml still holds; the failure names what to rerun.
 func TestMigrate_RerunAfterAFailedNervReleaseMigrateRunsItAgain(t *testing.T) {
 	_, top, opts := legacyRepo(t, legacyShip, true)
-	scriptReleaseMigrate(opts, runnertest.Response{ExitCode: 2}, "--cwd", top, "--user")
+	scriptReleaseMigrate(opts, runnertest.Response{ExitCode: 2}, "--skip-personal", "--cwd", top, "--user")
 	code, out, errOut := runMigrateCLI(t, opts, "--user")
 	if want := "nerv-release migrate --cwd " + top + " --user failed (exit 2): fix what it reports, then run nerv-release migrate --cwd " + top + " --user"; code != 2 || !strings.Contains(errOut, want) {
 		t.Fatalf("exit %d, want 2 naming %q\n%s\n%s", code, want, out, errOut)
 	}
 
-	scriptReleaseMigrate(opts, runnertest.Response{Stdout: "nerv-release migrate: ship: converted\n"}, "--cwd", top, "--user")
+	scriptReleaseMigrate(opts, runnertest.Response{Stdout: "nerv-release migrate: ship: converted\n"}, "--skip-personal", "--cwd", top, "--user")
 	code, out, errOut = runMigrateCLI(t, opts, "--user")
 	if code != 0 {
 		t.Fatalf("rerun: exit %d\n%s\n%s", code, out, errOut)
 	}
-	want := []string{"migrate --cwd " + top + " --user", "migrate --cwd " + top + " --user"}
+	want := []string{"migrate --skip-personal --cwd " + top + " --user", "migrate --skip-personal --cwd " + top + " --user"}
 	if got := releaseMigrateCalls(opts); !slices.Equal(got, want) {
 		t.Errorf("nerv-release calls = %q, want %q", got, want)
 	}
@@ -264,5 +266,26 @@ func TestMigrate_RerunAfterAFailedNervReleaseMigrateRunsItAgain(t *testing.T) {
 	}
 	if strings.Contains(out, "nothing to migrate") {
 		t.Errorf("rerun says nothing to migrate:\n%s", out)
+	}
+}
+
+// The hand-off skips the personal keys (it has no terminal); nerv then
+// runs nerv-release migrate on this terminal when they are pending.
+func TestMigrate_HandOffThenOffersPersonalKeysOnATerminal(t *testing.T) {
+	_, top, opts := legacyRepo(t, legacyShip, true)
+	scriptReleaseMigrate(opts, runnertest.Response{Stdout: "converted\n"}, "--skip-personal", "--cwd", top)
+	scriptReleaseMigrate(opts, runnertest.Response{Stdout: `{"pending": true}`}, "--json", "--cwd", top)
+	opts.IsTerminal = func() bool { return true }
+	var runs []string
+	opts.RunBinary = func(_ context.Context, bin string, args []string, _, _ io.Writer) (int, error) {
+		runs = append(runs, bin+" "+strings.Join(args, " "))
+		return 0, nil
+	}
+
+	if code, out, errOut := runMigrateCLI(t, opts); code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if want := []string{fakeNervRelease + " migrate --cwd " + top}; !slices.Equal(runs, want) {
+		t.Errorf("runs = %q, want %q", runs, want)
 	}
 }
