@@ -21,9 +21,9 @@ Plan: `docs/superpowers/plans/2026-12-16-config-scopes-cleanup.md`, executed nat
 | C1 | S2 | nerv-release | inline | done | 3797a04 |
 | C2 | S3 | nerv-release | inline | done | b6176c6 |
 | C3 | S4 | nerv-release | inline | done | 3482122 |
-| D1 | S5 | nerv | inline | pending | |
-| D2 | S3 | nerv | inline | pending | |
-| D3 | S4 | nerv | inline | pending | |
+| D1 | S5 | nerv | inline | done | f507a61 |
+| D2 | S3 | nerv | inline | done | 080acf1 |
+| D3 | S4 | nerv | inline | done | 2f19501 |
 
 Route evidence: the tasks run one after another and each depends on the kit, so no writer trigger fires.
 
@@ -44,3 +44,8 @@ Route evidence: the tasks run one after another and each depends on the kit, so 
   - `--json` never writes.
   - A deploy target's personal key is reported with `nerv-release configure --scope local --set <provider>.<key>=<value>`. The provider comes from the new `workflowconfig.TargetUserKeyProviders`.
 - L11: An automated security review found terminal escape injection: repository values were printed raw in the migrate prompts and lists. Fixed in nerv-release 1c8a5ce and in nerv-task 2f0d088 (values are quoted with strconv.Quote when they contain control characters), each with a RED→GREEN test.
+- L12: nerv D1 to D3 are done; the full gate passed for each (go vet, go test ./..., hook suite 23/23).
+  - D1 (f507a61): `migrate --user` moves the user sections and the `defaults.<section>` seeds to the top level of task.yaml and release.yaml. Ruling: a section whose tool is not installed stays in config.yaml, with the warning `user config: <sections> kept: <tool> is not installed`. The tests that pinned the old `defaults:` behavior were replaced.
+  - D2 (080acf1). Ruling: nerv does not move tool keys itself. It runs each installed tool's own `migrate --cwd <top>` with the real terminal (RunBinary), and only when that tool's read-only check reports pending (`nerv-task migrate --dry-run --json` changes, or `nerv-release migrate --json` pending). This keeps one owner per file. nerv's config.yaml has no personal keys of its own: `tasks.*` are RepoOnly sections that move to task.yaml. nerv-release is skipped when the legacy hand-off already ran it.
+  - D3 (2f19501): hidden `nerv migrate-notice`, bounded to 3s and always exit 0. It is wired into the SessionStart hook after update-notice, and doctor's migration row names the tool files. Ruling: the orchestrator skill was left unchanged, because the notice line itself tells the session to offer `nerv migrate`.
+  - Next: the final whole-branch review across the four repos, then the PRs (push and merge only with the user's yes).
