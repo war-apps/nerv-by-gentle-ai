@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `nerv migrate` runs, in a repository, each installed tool's own
+  `migrate --cwd <repository>` when its repository file has keys to clean
+  up, so nerv-task and nerv-release move their personal keys to their
+  git-ignored local files on your yes; `--dry-run` names those runs.
+- The SessionStart hook prints one line when the repository's
+  configuration needs a clean-up, telling the session to offer
+  `nerv migrate` (hidden `nerv migrate-notice`); `nerv doctor` names the
+  same tool files in its migration row.
+
+### Changed
+
+- `nerv migrate --user` moves the user config's tool sections, and its
+  `defaults.<section>` seeds, to the top level of the tools' global files
+  instead of under `defaults:`; a section whose tool is not installed
+  stays where it is, with a warning.
+
 ## [8.1.0] - 2026-12-04
 
 ### Added

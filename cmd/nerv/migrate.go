@@ -381,11 +381,12 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 	return runToolMigrations(ctx, opts, home, top, dryRun, skipRelease, stdout, stderr)
 }
 
-// toolMigration is one tool's own repository migration: the arguments of
-// its pending check (run captured, through opts.Runner) and whether its
-// output says something is pending.
+// toolMigration is one tool's own repository migration: its repository
+// file, the arguments of its pending check (run captured, through
+// opts.Runner) and whether its output says something is pending.
 type toolMigration struct {
 	name    string
+	file    string
 	check   []string
 	pending func(out []byte) bool
 }
@@ -394,13 +395,13 @@ type toolMigration struct {
 // migrate runs after its own (S3): each moves its file's personal keys to
 // its own local file, asking at the terminal.
 var toolMigrations = []toolMigration{
-	{"nerv-task", []string{"migrate", "--dry-run", "--json"}, func(out []byte) bool {
+	{"nerv-task", taskYAMLTool, []string{"migrate", "--dry-run", "--json"}, func(out []byte) bool {
 		var rep struct {
 			Changes []json.RawMessage `json:"changes"`
 		}
 		return json.Unmarshal(out, &rep) == nil && len(rep.Changes) > 0
 	}},
-	{"nerv-release", []string{"migrate", "--json"}, func(out []byte) bool {
+	{"nerv-release", releaseYAMLTool, []string{"migrate", "--json"}, func(out []byte) bool {
 		var rep struct {
 			Pending bool `json:"pending"`
 		}
@@ -408,15 +409,21 @@ var toolMigrations = []toolMigration{
 	}},
 }
 
-// runToolMigrations runs, for each installed tool whose repository file
-// at top has something to clean up, `<tool> migrate --cwd <top>` with
-// this terminal (its questions reach the user); a dry run only names
-// them. A check that fails or cannot be read counts as nothing pending.
-func runToolMigrations(ctx context.Context, opts options, home, top string, dryRun, skipRelease bool, stdout, stderr io.Writer) error {
-	runBinary := opts.RunBinary
-	if runBinary == nil {
-		runBinary = execBinary
-	}
+// pendingTool is an installed tool whose repository file has keys to
+// clean up, with where it is installed.
+type pendingTool struct {
+	toolMigration
+	bin string
+}
+
+// line is the run that cleans the tool's repository file at top up.
+func (p pendingTool) line(top string) string { return p.name + " migrate --cwd " + top }
+
+// pendingToolMigrations are the installed tools whose repository file at
+// top has keys to clean up. A check that fails, times out or cannot be
+// read counts as nothing pending; skipRelease leaves nerv-release out.
+func pendingToolMigrations(ctx context.Context, opts options, home, top string, skipRelease bool) []pendingTool {
+	var out []pendingTool
 	for _, m := range toolMigrations {
 		if m.name == "nerv-release" && skipRelease {
 			continue
@@ -425,17 +432,32 @@ func runToolMigrations(ctx context.Context, opts options, home, top string, dryR
 		if bin == "" {
 			continue
 		}
-		out, _, code, err := opts.Runner.Run(ctx, bin, append(slices.Clone(m.check), "--cwd", top)...)
-		if err != nil || code != 0 || !m.pending([]byte(out)) {
+		stdout, _, code, err := opts.Runner.Run(ctx, bin, append(slices.Clone(m.check), "--cwd", top)...)
+		if err != nil || code != 0 || !m.pending([]byte(stdout)) {
 			continue
 		}
-		line := m.name + " migrate --cwd " + top
+		out = append(out, pendingTool{m, bin})
+	}
+	return out
+}
+
+// runToolMigrations runs, for each installed tool whose repository file
+// at top has something to clean up, `<tool> migrate --cwd <top>` with
+// this terminal (its questions reach the user); a dry run only names
+// them.
+func runToolMigrations(ctx context.Context, opts options, home, top string, dryRun, skipRelease bool, stdout, stderr io.Writer) error {
+	runBinary := opts.RunBinary
+	if runBinary == nil {
+		runBinary = execBinary
+	}
+	for _, p := range pendingToolMigrations(ctx, opts, home, top, skipRelease) {
+		line := p.line(top)
 		if dryRun {
 			fmt.Fprintf(stdout, "\nnerv migrate would then run %s: its repository file has keys to clean up\n", line)
 			continue
 		}
 		fmt.Fprintf(stdout, "\nnerv migrate: running %s\n", line)
-		code, err = runBinary(ctx, bin, []string{"migrate", "--cwd", top}, stdout, stderr)
+		code, err := runBinary(ctx, p.bin, []string{"migrate", "--cwd", top}, stdout, stderr)
 		if err != nil {
 			return fmt.Errorf("running %s: %w", line, err)
 		}
