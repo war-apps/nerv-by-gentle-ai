@@ -15,7 +15,7 @@ Plan: `docs/superpowers/plans/2026-12-16-config-scopes-cleanup.md`, executed nat
 
 | ID | Specs | Repo | Route | Status | Commit |
 |----|-------|------|-------|--------|--------|
-| A1+A2 | S2, S3 | nerv-kit | inline | done | 318b749 |
+| A1+A2 | S2, S3 | nerv-kit | inline | done | 44b9898 |
 | B1 | S2, S3 | nerv-task | inline | pending | |
 | B2 | S4 | nerv-task | inline | pending | |
 | C1 | S2 | nerv-release | inline | pending | |
@@ -34,3 +34,4 @@ Route evidence: the tasks run one after another and each depends on the kit, so 
 - L3: Ruling. `MovePersonal` refuses any symlinked `.ai-workflow` directory. nerv-task allowed one that pointed inside the repository, so this is stricter. It also refuses a git-tracked local file, which nerv-task did not check.
 - L4: Ruling. A1 and A2 are one commit, because both live in one file that shares its helpers.
 - L5: A1+A2 are done. The kit's `go vet` and `go test ./...` pass. Next: open the kit PR, then tag v0.3.0 on the user's yes.
+- L6: A review finding: in a linked worktree the local file may be the main worktree's, so its own directory and repository are now the ones checked (symlinks, ls-files) and ignored. It was reproduced with two tests that failed first. The kit commit was amended to 44b9898.
