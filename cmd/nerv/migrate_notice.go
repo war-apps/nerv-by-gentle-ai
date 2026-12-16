@@ -61,6 +61,6 @@ func runMigrateNotice(_ []string, stdout, _ io.Writer, opts options) int {
 	if len(names) == 0 || ctx.Err() != nil {
 		return 0
 	}
-	fmt.Fprintf(stdout, "This repository's configuration needs a clean-up (%s): offer the user nerv migrate, which shows every step before writing.\n", strings.Join(names, ", "))
+	fmt.Fprintf(stdout, "This repository's configuration needs a clean-up (%s): offer the user nerv migrate (nerv migrate --dry-run shows its steps; the user runs nerv migrate in a terminal, where each tool asks before moving a personal key).\n", strings.Join(names, ", "))
 	return 0
 }

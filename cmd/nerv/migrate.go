@@ -76,7 +76,8 @@ Moves a repository (and, with --user, your user configuration) from nerv
     has keys to clean up (nerv-task migrate --dry-run --json, nerv-release
     migrate --json) then runs its own migrate --cwd <repository> on this
     terminal, which moves its personal keys to its git-ignored
-    *.local.yaml on your yes; --dry-run only names those runs;
+    *.local.yaml on your yes; without a terminal, and with --dry-run,
+    nerv migrate only names those runs;
   - each in-flight FULL openspec/changes/<change>/ becomes
     odd/tasks/<change>.md and its run files odd/<change>/nerv/; a DIRECT or
     LIGHT one moves whole to .nerv/runs/<change>/ with no ODD document; the
@@ -91,10 +92,12 @@ updates, moves or deletes, and what for; then how the configuration
 changes, what to check by hand, and the nerv install line for the
 tools the repository uses. Every file
 it changes or removes is backed up first (the repository's under
-.nerv/backups/migrate-<timestamp>/, the user config's next to it). When a
-step fails, every change already made is rolled back. A run interrupted
-before it could roll back is finished by the next one. A second run changes
-nothing.
+.nerv/backups/migrate-<timestamp>/, the user config's next to it). When
+one of its own steps fails, every change it already made is rolled back. A
+run interrupted before it could roll back is finished by the next one. A
+second run changes nothing. The tools' own migrate runs come after nerv's
+steps are written, each with its own backups, and are not rolled back with
+them.
 
 Flags:
   --dry-run      List the steps; write nothing
@@ -111,8 +114,9 @@ A dry run does not run nerv-release migrate: it says it would.
 Exit codes: 0 migrated, nothing to migrate, or a dry run; 1 refused (not a
 repository, both the old and the new file exist, an older release or
 deploy section without nerv-release, nerv-release migrate refusing the
-sections moved to release.yaml, a lock still held); 2 usage or
-environment error (nerv-release migrate failing or not starting too).
+sections moved to release.yaml, a lock still held, a tool's own migrate
+exiting 1); 2 usage or environment error (nerv-release migrate, or a
+tool's own migrate, failing otherwise or not starting too).
 `
 
 func runMigrate(args []string, stdout, stderr io.Writer, opts options) int {
@@ -456,13 +460,24 @@ func runToolMigrations(ctx context.Context, opts options, home, top string, dryR
 			fmt.Fprintf(stdout, "\nnerv migrate would then run %s: its repository file has keys to clean up\n", line)
 			continue
 		}
+		if opts.IsTerminal == nil || !opts.IsTerminal() {
+			// Nobody could answer its questions: the tool would drop the
+			// personal keys unasked.
+			fmt.Fprintf(stdout, "\nnerv migrate: .ai-workflow/%s.yaml has keys to clean up: run %s in a terminal, which asks before copying each to your local file\n", p.file, line)
+			continue
+		}
 		fmt.Fprintf(stdout, "\nnerv migrate: running %s\n", line)
 		code, err := runBinary(ctx, p.bin, []string{"migrate", "--cwd", top}, stdout, stderr)
 		if err != nil {
-			return fmt.Errorf("running %s: %w", line, err)
+			fmt.Fprintf(stderr, "nerv migrate: %s could not run: %v: fix what it reports, then run %s\n", line, err, line)
+			return &exitError{2}
 		}
 		if code != 0 {
-			return &exitError{code}
+			fmt.Fprintf(stderr, "nerv migrate: %s failed (exit %d): fix what it reports, then run %s\n", line, code, line)
+			if code == 1 {
+				return &exitError{1}
+			}
+			return &exitError{2}
 		}
 	}
 	return nil

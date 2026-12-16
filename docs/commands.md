@@ -215,8 +215,11 @@ Moves a repository from nerv 4.2.0 or 5.0.0-alpha.1 to this version, once:
   has keys to clean up (`nerv-task migrate --dry-run --json`,
   `nerv-release migrate --json`) then runs its own
   `migrate --cwd <repository>` on this terminal, which moves its personal
-  keys to its git-ignored `*.local.yaml` on your yes; `--dry-run` only
-  names those runs;
+  keys to its git-ignored `*.local.yaml` on your yes; without a terminal
+  (nobody could answer, and the tool would drop the keys unasked), and
+  with `--dry-run`, `nerv migrate` only names those runs; a tool's exit 1
+  is `nerv migrate`'s exit 1, any other failure exit 2, and nerv's own
+  steps, already written, stay;
 - `.nerv/.gitignore` is created.
 
 `--user` also moves `~/.claude/nerv/nerv.yaml`, or the user `config.yml`,

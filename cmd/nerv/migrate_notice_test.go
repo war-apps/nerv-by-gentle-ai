@@ -25,7 +25,7 @@ func TestMigrateNotice_PrintsWhenPending(t *testing.T) {
 	if code != 0 || errOut != "" {
 		t.Fatalf("exit %d, stderr %q", code, errOut)
 	}
-	want := "This repository's configuration needs a clean-up (.ai-workflow/task.yaml, .ai-workflow/release.yaml): offer the user nerv migrate, which shows every step before writing.\n"
+	want := "This repository's configuration needs a clean-up (.ai-workflow/task.yaml, .ai-workflow/release.yaml): offer the user nerv migrate (nerv migrate --dry-run shows its steps; the user runs nerv migrate in a terminal, where each tool asks before moving a personal key).\n"
 	if out != want {
 		t.Errorf("stdout = %q, want %q", out, want)
 	}

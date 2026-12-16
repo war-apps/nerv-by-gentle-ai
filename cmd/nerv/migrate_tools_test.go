@@ -27,6 +27,7 @@ func toolMigrateWorld(t *testing.T, pendingTask, pendingRelease bool, tools ...s
 	}
 	fake.Responses["/usr/bin/nerv-task migrate --dry-run --json --cwd "+top] = runnertest.Response{Stdout: taskJSON}
 	fake.Responses["/usr/bin/nerv-release migrate --json --cwd "+top] = runnertest.Response{Stdout: `{"pending": ` + map[bool]string{true: "true", false: "false"}[pendingRelease] + `, "changes": 1, "notes": [], "warnings": []}`}
+	opts.IsTerminal = func() bool { return true }
 	var runs []string
 	opts.RunBinary = func(_ context.Context, bin string, args []string, _, _ io.Writer) (int, error) {
 		runs = append(runs, bin+" "+strings.Join(args, " "))
@@ -87,4 +88,34 @@ func TestMigrateRepo_DryRunNamesToolMigrations(t *testing.T) {
 		t.Errorf("a dry run ran %q", *runs)
 	}
 	contains(t, "the output", out, "nerv migrate would then run nerv-task migrate --cwd "+top)
+}
+
+// Without a terminal nobody can answer a tool's questions, and a tool's
+// migrate would then drop the personal keys unasked: nerv names the run
+// instead of running it.
+func TestMigrateRepo_NoTerminalNamesToolMigrations(t *testing.T) {
+	opts, top, runs := toolMigrateWorld(t, true, false, "nerv-task", "nerv-release")
+	opts.IsTerminal = func() bool { return false }
+
+	code, out, errOut := runMigrateCLI(t, opts)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if len(*runs) != 0 {
+		t.Errorf("ran %q without a terminal", *runs)
+	}
+	contains(t, "the output", out, "nerv migrate: .ai-workflow/task.yaml has keys to clean up: run nerv-task migrate --cwd "+top+" in a terminal, which asks before copying each to your local file")
+}
+
+func TestMigrateRepo_ToolFailureNamesTheRun(t *testing.T) {
+	for _, tc := range []struct{ toolCode, want int }{{1, 1}, {3, 2}} {
+		opts, top, _ := toolMigrateWorld(t, true, false, "nerv-task", "nerv-release")
+		opts.RunBinary = func(context.Context, string, []string, io.Writer, io.Writer) (int, error) { return tc.toolCode, nil }
+
+		code, _, errOut := runMigrateCLI(t, opts)
+		if code != tc.want {
+			t.Errorf("tool exit %d: nerv exit %d, want %d", tc.toolCode, code, tc.want)
+		}
+		contains(t, "stderr", errOut, "nerv migrate: nerv-task migrate --cwd "+top+" failed (exit ")
+	}
 }
