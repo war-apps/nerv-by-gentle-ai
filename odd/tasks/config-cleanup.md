@@ -16,8 +16,8 @@ Plan: `docs/superpowers/plans/2026-12-16-config-scopes-cleanup.md`, executed nat
 | ID | Specs | Repo | Route | Status | Commit |
 |----|-------|------|-------|--------|--------|
 | A1+A2 | S2, S3 | nerv-kit | inline | done | 44b9898 |
-| B1 | S2, S3 | nerv-task | inline | pending | |
-| B2 | S4 | nerv-task | inline | pending | |
+| B1 | S2, S3 | nerv-task | inline | done | 1d2affc |
+| B2 | S4 | nerv-task | inline | done | abf8b5c |
 | C1 | S2 | nerv-release | inline | pending | |
 | C2 | S3 | nerv-release | inline | pending | |
 | C3 | S4 | nerv-release | inline | pending | |
@@ -35,3 +35,6 @@ Route evidence: the tasks run one after another and each depends on the kit, so 
 - L4: Ruling. A1 and A2 are one commit, because both live in one file that shares its helpers.
 - L5: A1+A2 are done. The kit's `go vet` and `go test ./...` pass. Next: open the kit PR, then tag v0.3.0 on the user's yes.
 - L6: A review finding: in a linked worktree the local file may be the main worktree's, so its own directory and repository are now the ones checked (symlinks, ls-files) and ignored. It was reproduced with two tests that failed first. The kit commit was amended to 44b9898.
+- L7: The kit v0.3.0 is released: PR #13 to develop (with fix 3911d29, which folds key case as Load does, from a review finding), release PR #14 to main, annotated tag v0.3.0 on b56833c, back-merge PR #15.
+- L8: B1 is done (1d2affc). The differential check of `nerv-task migrate` in 7 modes is identical (stdout, stderr, exit code, files). The script is D:\projectsSync\.assets\scripts\nerv-task-by-gentle-ai\2026-12-16\diff-migrate.sh.
+- L9: B2 is done (abf8b5c). Ruling: `upgrade` makes the offer itself, because the install it re-runs goes through the runner with no terminal and its output is discarded. The `runUpgrade` wiring has no test, since it needs the network. The nerv-task gate passes, and the real global task.yaml is unchanged.
