@@ -32,14 +32,13 @@ func (w world) releaseYAMLOptions(user bool) migrate.Options {
 	return o
 }
 
-// The five personal ssh-compose keys move from the user config to the
-// global release.yaml at the same deploy.providers.ssh-compose.<key>
-// path, and defaults.release/defaults.deploy move under the same names
-// (prefixes kept, unlike task.yaml). A run-time deploy key of the user
-// config is first moved under defaults.deploy (the existing rule), so it
-// ends up in release.yaml's defaults.deploy. Comments and keys of the user
-// config outside the moved sections are kept; the emptied deploy: and
-// defaults: are removed; a backup is made; a second run changes nothing.
+// Every key of the user config's deploy: section (personal or run-time)
+// moves to the global release.yaml at the same path, and
+// defaults.release/defaults.deploy move to its top level release:/deploy:
+// (the base layer nerv-release reads), never under a defaults: block.
+// Comments and keys of the user config outside the moved sections are
+// kept; the emptied deploy: and defaults: are removed; a backup is made;
+// a second run changes nothing.
 func TestUserReleaseYAML_PersonalKeysAndDefaultsMoveWithPrefixes(t *testing.T) {
 	w := releaseYAMLWorld(t)
 	user := "# my settings\n" +
@@ -77,24 +76,19 @@ deploy:
       ssh_key_file: ~/.ssh/id_deploy
       ssh_known_hosts: ~/.ssh/known_hosts
       ssh_connect_timeout: 10s
-defaults:
-  release:
-    projects:
-      - {name: api, path: api, build: bash, submodules: true}
-  deploy:
-    providers:
-      ssh-compose:
-        ssh_port: 2222
+      ssh_port: 2222
+release:
+  projects:
+    - {name: api, path: api, build: bash, submodules: true}
 `)
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("release.yaml =\n%s\nwant the map %v", w.read(o.ReleaseYAMLHome), want)
+		t.Fatalf("release.yaml =\n%s\nwant the map %v", w.read(o.ReleaseYAMLHome), want)
 	}
-	defaults := got["defaults"].(map[string]any)
-	port := defaults["deploy"].(map[string]any)["providers"].(map[string]any)["ssh-compose"].(map[string]any)["ssh_port"]
+	port := got["deploy"].(map[string]any)["providers"].(map[string]any)["ssh-compose"].(map[string]any)["ssh_port"]
 	if v, ok := port.(int); !ok || v != 2222 {
 		t.Errorf("ssh_port = %#v (%T), want int 2222", port, port)
 	}
-	project := defaults["release"].(map[string]any)["projects"].([]any)[0].(map[string]any)
+	project := got["release"].(map[string]any)["projects"].([]any)[0].(map[string]any)
 	if v, ok := project["submodules"].(bool); !ok || !v {
 		t.Errorf("submodules = %#v (%T), want bool true", project["submodules"], project["submodules"])
 	}
@@ -368,9 +362,7 @@ func TestUserReleaseYAML_QuotedLookalikesStayStrings(t *testing.T) {
 			o := w.releaseYAMLOptions(true)
 			o.RepoRoot = ""
 			w.migrate(o)
-			got := yamlMap(t, w.read(o.ReleaseYAMLHome))
-			defaults, _ := got["defaults"].(map[string]any)
-			release, _ := defaults["release"].(map[string]any)
+			release, _ := yamlMap(t, w.read(o.ReleaseYAMLHome))["release"].(map[string]any)
 			assertStringsKept(t, release, v)
 		})
 	}

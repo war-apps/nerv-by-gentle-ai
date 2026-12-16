@@ -129,8 +129,7 @@ func moveUserReleaseYAML(p *Plan, o Options, u *userState) error {
 	const where, target = "user config", "the global release.yaml"
 	var personal, defaults []string
 	for _, section := range releaseSections {
-		skip := func(leaf string) bool { return !isReleasePersonal(section + "." + leaf) }
-		migrated, err := migrateSection(p, u.doc, section, releaseDoc, section, where, target, skip)
+		migrated, err := migrateSection(p, u.doc, section, releaseDoc, section, where, target, nil)
 		if err != nil {
 			return err
 		}
@@ -138,7 +137,8 @@ func moveUserReleaseYAML(p *Plan, o Options, u *userState) error {
 		personal = append(personal, migrated...)
 	}
 	for _, section := range releaseDefaultsSections {
-		migrated, err := migrateSection(p, u.doc, section, releaseDoc, section, where, target, nil)
+		dst := strings.TrimPrefix(section, workflowconfig.DefaultsKey+".")
+		migrated, err := migrateSection(p, u.doc, section, releaseDoc, dst, where, target, nil)
 		if err != nil {
 			return err
 		}
@@ -148,11 +148,7 @@ func moveUserReleaseYAML(p *Plan, o Options, u *userState) error {
 	if len(personal) == 0 && len(defaults) == 0 {
 		return nil
 	}
-	if len(defaults) > 0 {
-		if root, err := parseYAML(u.doc.String()); err == nil && isEmptyNode(mapping(root, "defaults")) {
-			u.doc.Remove("defaults")
-		}
-	}
+	removeEmptyDefaults(u.doc)
 	text := newFileText(releaseDoc, exists)
 	if err := verifyMigratedYAML(o.ReleaseYAMLHome, text); err != nil {
 		return err

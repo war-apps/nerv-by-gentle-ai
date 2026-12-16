@@ -127,7 +127,9 @@ func TestMigrate_OutsideARepositoryRefusesUnlessUser(t *testing.T) {
 // nerv migrate --user moves the user file's run-time task keys under
 // defaults:: the dry run lists the step and writes nothing, the run writes
 // it with a backup, and a second run has nothing to do.
-func TestMigrate_UserRunTimeKeysMoveUnderDefaults(t *testing.T) {
+// Without nerv-task installed, nerv migrate --user leaves the user
+// config's tasks: section where it is, says so, and writes nothing.
+func TestMigrate_UserTasksKeptWithoutNervTask(t *testing.T) {
 	home := t.TempDir()
 	opts := testOptions(home)
 	opts.Runner = &runnertest.FakeRunner{Responses: map[string]runnertest.Response{
@@ -142,22 +144,12 @@ func TestMigrate_UserRunTimeKeysMoveUnderDefaults(t *testing.T) {
 	}
 	before := treeHash(t, home)
 
-	code, out, errOut := runMigrateCLI(t, opts, "--user", "--dry-run")
-	if code != 0 || !strings.Contains(out, "1. Update "+user+": your user configuration") || !strings.Contains(out, "user config: tasks.provider moved under defaults.tasks") {
-		t.Errorf("dry run: exit %d\n%s\n%s", code, out, errOut)
-	}
-	if treeHash(t, home) != before {
-		t.Error("the dry run wrote the home")
-	}
-	if code, out, errOut := runMigrateCLI(t, opts, "--user"); code != 0 || !strings.Contains(out, ".bak-migrate-") {
+	code, out, errOut := runMigrateCLI(t, opts, "--user")
+	if code != 0 || !strings.Contains(out, "user config: tasks: kept: nerv-task is not installed") || !strings.Contains(out, "nothing to migrate") {
 		t.Errorf("run: exit %d\n%s\n%s", code, out, errOut)
 	}
-	data, _ := os.ReadFile(user)
-	if want := "tasks:\n  providers:\n    teamwork:\n      assignee_id: 7\n\ndefaults:\n  tasks:\n    provider: teamwork\n"; string(data) != want {
-		t.Errorf("user config:\n%s\nwant:\n%s", data, want)
-	}
-	if code, out, _ := runMigrateCLI(t, opts, "--user"); code != 0 || !strings.Contains(out, "nothing to migrate") {
-		t.Errorf("second run: exit %d\n%s", code, out)
+	if treeHash(t, home) != before {
+		t.Error("the run wrote the home")
 	}
 }
 

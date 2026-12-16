@@ -33,11 +33,12 @@ Moves a repository (and, with --user, your user configuration) from nerv
   - personal settings in the project file (models, and every provider key
     of user scope) move to the user config with --user, and are reported
     otherwise;
-  - with --user, the user config's tasks:, release: and deploy: keys,
-    which apply from the project file only, move under defaults.<section>
-    (the defaults the setup commands copy into a project); the personal
-    ones stay: provider keys of user scope, tasks.timer_store,
-    tasks.stale_after_hours and tasks.rounding_minutes;
+  - with --user, the user config's tasks:, release: and deploy: sections
+    and their defaults.<section> seeds move to the top level of the
+    tool's global file (task.yaml for nerv-task, release.yaml for
+    nerv-release), the base every repository reads; a key the tool's file
+    already sets is kept and reported, and a tool that is not installed
+    keeps its sections in the user config;
   - a project file without tasks.provider gets the user's
     (defaults.tasks.provider, or the user tasks.provider), so a repository
     that relied on it keeps its provider;

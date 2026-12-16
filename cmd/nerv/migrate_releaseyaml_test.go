@@ -63,7 +63,7 @@ func releaseYAMLFixture(t *testing.T) (home, top, user string) {
 }
 
 // With nerv-release installed, nerv migrate --user moves the user
-// config's personal deploy keys and defaults.deploy to the global
+// config's personal deploy keys and defaults.deploy (at its top level) to the global
 // release.yaml next to it, and the project file's release:/deploy: to
 // .ai-workflow/release.yaml, prefixes kept (S2).
 func TestMigrate_ReleaseYAMLMovesWhenNervReleaseIsInstalled(t *testing.T) {
@@ -75,7 +75,7 @@ func TestMigrate_ReleaseYAMLMovesWhenNervReleaseIsInstalled(t *testing.T) {
 		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
 	}
 	global := filepath.Join(filepath.Dir(user), "release.yaml")
-	if got, want := readFile(t, global), "deploy:\n  providers:\n    ssh-compose:\n      ssh_auth: key\ndefaults:\n  deploy:\n    host: github\n"; got != want {
+	if got, want := readFile(t, global), releaseGlobalMigrated; got != want {
 		t.Errorf("global release.yaml =\n%s\nwant\n%s", got, want)
 	}
 	repo := filepath.Join(top, ".ai-workflow", "release.yaml")
