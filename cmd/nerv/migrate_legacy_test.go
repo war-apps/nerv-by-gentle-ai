@@ -35,11 +35,12 @@ func legacyRepo(t *testing.T, project string, withRelease bool) (home, top strin
 }
 
 // releaseMigrateCalls are the nerv-release migrate runs opts' fake runner
-// saw, each as its argument line.
+// saw, each as its argument line; the read-only pending check
+// (migrate --json) is not a run.
 func releaseMigrateCalls(opts options) []string {
 	var calls []string
 	for _, c := range opts.Runner.(*runnertest.FakeRunner).Calls {
-		if c.Name == fakeNervRelease && len(c.Args) > 0 && c.Args[0] == "migrate" {
+		if c.Name == fakeNervRelease && len(c.Args) > 0 && c.Args[0] == "migrate" && !slices.Contains(c.Args, "--json") {
 			calls = append(calls, strings.Join(c.Args, " "))
 		}
 	}

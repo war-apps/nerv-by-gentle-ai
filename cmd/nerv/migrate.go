@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -71,6 +72,11 @@ Moves a repository (and, with --user, your user configuration) from nerv
     ssh_key_file, ssh_known_hosts, ssh_connect_timeout) and its
     defaults.release:/defaults.deploy: seeds to the global release.yaml;
     a personal key in the project file is never moved, and is reported;
+  - in a repository, each installed tool whose own repository file still
+    has keys to clean up (nerv-task migrate --dry-run --json, nerv-release
+    migrate --json) then runs its own migrate --cwd <repository> on this
+    terminal, which moves its personal keys to its git-ignored
+    *.local.yaml on your yes; --dry-run only names those runs;
   - each in-flight FULL openspec/changes/<change>/ becomes
     odd/tasks/<change>.md and its run files odd/<change>/nerv/; a DIRECT or
     LIGHT one moves whole to .nerv/runs/<change>/ with no ODD document; the
@@ -364,6 +370,76 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 	if install && len(plan.Tools) > 0 && !dryRun {
 		args := []string{"--tools", strings.Join(plan.Tools, ","), "--no-configure"}
 		if code := runInstall(args, stdout, stderr, opts); code != 0 {
+			return &exitError{code}
+		}
+	}
+	if top == "" {
+		return nil
+	}
+	// nerv-release migrate already ran on this repository for the hand-off.
+	skipRelease := len(handOff) > 0
+	return runToolMigrations(ctx, opts, home, top, dryRun, skipRelease, stdout, stderr)
+}
+
+// toolMigration is one tool's own repository migration: the arguments of
+// its pending check (run captured, through opts.Runner) and whether its
+// output says something is pending.
+type toolMigration struct {
+	name    string
+	check   []string
+	pending func(out []byte) bool
+}
+
+// toolMigrations are the installed tools' repository clean-ups nerv
+// migrate runs after its own (S3): each moves its file's personal keys to
+// its own local file, asking at the terminal.
+var toolMigrations = []toolMigration{
+	{"nerv-task", []string{"migrate", "--dry-run", "--json"}, func(out []byte) bool {
+		var rep struct {
+			Changes []json.RawMessage `json:"changes"`
+		}
+		return json.Unmarshal(out, &rep) == nil && len(rep.Changes) > 0
+	}},
+	{"nerv-release", []string{"migrate", "--json"}, func(out []byte) bool {
+		var rep struct {
+			Pending bool `json:"pending"`
+		}
+		return json.Unmarshal(out, &rep) == nil && rep.Pending
+	}},
+}
+
+// runToolMigrations runs, for each installed tool whose repository file
+// at top has something to clean up, `<tool> migrate --cwd <top>` with
+// this terminal (its questions reach the user); a dry run only names
+// them. A check that fails or cannot be read counts as nothing pending.
+func runToolMigrations(ctx context.Context, opts options, home, top string, dryRun, skipRelease bool, stdout, stderr io.Writer) error {
+	runBinary := opts.RunBinary
+	if runBinary == nil {
+		runBinary = execBinary
+	}
+	for _, m := range toolMigrations {
+		if m.name == "nerv-release" && skipRelease {
+			continue
+		}
+		bin := catalogueToolPath(ctx, opts, home, m.name)
+		if bin == "" {
+			continue
+		}
+		out, _, code, err := opts.Runner.Run(ctx, bin, append(slices.Clone(m.check), "--cwd", top)...)
+		if err != nil || code != 0 || !m.pending([]byte(out)) {
+			continue
+		}
+		line := m.name + " migrate --cwd " + top
+		if dryRun {
+			fmt.Fprintf(stdout, "\nnerv migrate would then run %s: its repository file has keys to clean up\n", line)
+			continue
+		}
+		fmt.Fprintf(stdout, "\nnerv migrate: running %s\n", line)
+		code, err = runBinary(ctx, bin, []string{"migrate", "--cwd", top}, stdout, stderr)
+		if err != nil {
+			return fmt.Errorf("running %s: %w", line, err)
+		}
+		if code != 0 {
 			return &exitError{code}
 		}
 	}
