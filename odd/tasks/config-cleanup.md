@@ -1,0 +1,36 @@
+# Configuration scopes, step 5: clean-up offers
+
+Objective: old configuration is cleaned up on offer in nerv-kit, nerv-task, nerv-release and nerv. Each repository has a branch `feature/config-cleanup` off `develop` and its own PR with `--base develop`.
+Plan: `docs/superpowers/plans/2026-12-16-config-scopes-cleanup.md`, executed natively. Runner: `go test ./...`, plus bash for the hook. Delivery: one PR per repository; kit v0.3.0 is tagged only on the user's yes.
+
+## Specs
+
+- S1. Original request: "limpieza general de configuraciones viejas"; "la migracion se debe ofrecer". Design spec: "Old configuration is cleaned up on offer, with a backup, for both the global file and the repository files."
+- S2. The global fold: "move `defaults.<section>` into the top level of the same global file and remove `defaults:`. When both hold a key with different values, a terminal run asks which to keep; a non-terminal run keeps the top-level value and reports it."
+- S3. The repository move: "move personal keys out of the repository file into the local file (ensuring the ignore rule)".
+- S4. Offered where: "`install` / `upgrade` of each tool offer the global migration (`[y/N]` on a terminal, a hint otherwise)"; "In a NERV-enabled repository the SessionStart hook prints one line when the repository needs a migration, telling the session to offer `nerv migrate`"; "`doctor` keeps reporting".
+- S5. nerv `migrate --user` stops moving keys under `defaults:`. A tool section whose tool is not installed is left in place and reported.
+
+## Tasks
+
+| ID | Specs | Repo | Route | Status | Commit |
+|----|-------|------|-------|--------|--------|
+| A1+A2 | S2, S3 | nerv-kit | inline | done | 318b749 |
+| B1 | S2, S3 | nerv-task | inline | pending | |
+| B2 | S4 | nerv-task | inline | pending | |
+| C1 | S2 | nerv-release | inline | pending | |
+| C2 | S3 | nerv-release | inline | pending | |
+| C3 | S4 | nerv-release | inline | pending | |
+| D1 | S5 | nerv | inline | pending | |
+| D2 | S3 | nerv | inline | pending | |
+| D3 | S4 | nerv | inline | pending | |
+
+Route evidence: the tasks run one after another and each depends on the kit, so no writer trigger fires.
+
+## Log
+
+- L1 (2026-12-16): "avancemos con el paso 5"; the plan was approved with "si".
+- L2: Ruling. The kit keeps nerv-task's action names (`move`, `drop`, `keep-local`, `drop-duplicate`, `keep-top-level`, `use-defaults`) and adds only `report`, so nerv-task's `--json` output stays identical. The plan listed `CopyToLocal` instead of `move`.
+- L3: Ruling. `MovePersonal` refuses any symlinked `.ai-workflow` directory. nerv-task allowed one that pointed inside the repository, so this is stricter. It also refuses a git-tracked local file, which nerv-task did not check.
+- L4: Ruling. A1 and A2 are one commit, because both live in one file that shares its helpers.
+- L5: A1+A2 are done. The kit's `go vet` and `go test ./...` pass. Next: open the kit PR, then tag v0.3.0 on the user's yes.
