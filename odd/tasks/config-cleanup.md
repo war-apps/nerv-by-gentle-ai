@@ -49,3 +49,15 @@ Route evidence: the tasks run one after another and each depends on the kit, so 
   - D2 (080acf1). Ruling: nerv does not move tool keys itself. It runs each installed tool's own `migrate --cwd <top>` with the real terminal (RunBinary), and only when that tool's read-only check reports pending (`nerv-task migrate --dry-run --json` changes, or `nerv-release migrate --json` pending). This keeps one owner per file. nerv's config.yaml has no personal keys of its own: `tasks.*` are RepoOnly sections that move to task.yaml. nerv-release is skipped when the legacy hand-off already ran it.
   - D3 (2f19501): hidden `nerv migrate-notice`, bounded to 3s and always exit 0. It is wired into the SessionStart hook after update-notice, and doctor's migration row names the tool files. Ruling: the orchestrator skill was left unchanged, because the notice line itself tells the session to offer `nerv migrate`.
   - Next: the final whole-branch review across the four repos, then the PRs (push and merge only with the user's yes).
+- L13: Final review (independent reviewer, read-only). Fixed:
+  - C1, the tools' part (nerv bbda81d). Without a terminal, nerv migrate names each tool's run instead of running it, because the tool would drop the personal keys unasked. A tool's failure is named: its exit 1 stays 1, any other failure is exit 2. The usage text no longer claims tool runs are rolled back. The notice wording no longer implies that nerv migrate is safe to run unasked.
+  - I1 and I2 (nerv-release 02c2877). The install offer is warning-only. upgrade makes the offer itself.
+  - Deferred:
+    - I3: the kit's ExecRunner sets no WaitDelay, so on Windows a git grandchild can keep the 3s bound from holding. This needs a kit release.
+    - Minors M1-M5:
+      - raw repository values in nerv `Render` and in the legacymigrate warnings;
+      - nerv-release gates computed before the legacy conversion;
+      - "nothing to migrate" printed before the tool runs;
+      - `FoldDefaults` drops a non-mapping `defaults:` without reporting it;
+      - nerv-release partial-failure output.
+  - Open, waiting for the user: C1's legacy hand-off. nerv runs `nerv-release migrate --cwd <top>` through the runner, with no terminal, so the new personal step drops the repository's personal keys unasked.
