@@ -66,3 +66,16 @@ Route evidence: the tasks run one after another and each depends on the kit, so 
   - nerv 648d40c passes `--skip-personal` in the hand-off and no longer skips nerv-release's own run afterwards. The printed command omits the flag.
   - Cost: an older nerv-release that lacks the flag makes the hand-off fail with exit 2. This is noted in the CHANGELOG.
   - The gates pass in nerv-release and in nerv.
+- L15 (2026-12-16/17): Delivered. Each step ran after the user's yes.
+  - PRs to develop: nerv-task #27, nerv-release #23, nerv #222. All were merged with CI green.
+  - nerv-release v3.0.0 (#25, back-merge #26).
+    - The first cut, 2.2.0 (#24), was merged to main but the release guard stopped it: `release-infisical`'s plugin.json was still 1.1.0. No tag was made; the `chore(release): 2.2.0` commit stays in main's history.
+    - Ruling: the release is a major (3.0.0), not 2.2.0. develop also held the Infisical source provider, whose `feat(deploy)!` (c5daea4) moved the Infisical keys to `deploy.providers.infisical`. Its breaking change, the provider and its two fixes were added to the CHANGELOG.
+  - nerv-task v1.3.0 (#28, back-merge #29).
+    - Minor: "initialized" means `.ai-workflow/task.yaml` exists, so repository files are read as before.
+    - A Security section names the tracked-local-file refusal, the symlink refusal and the quoted control characters.
+  - Both CHANGELOGs keep an empty `## [Unreleased]` heading above the release: nerv-release's docs test pins it.
+  - The merged feature and release branches were deleted locally and on origin in nerv, nerv-task, nerv-release and nerv-kit.
+  - Pending:
+    - nerv's release. Its CHANGELOG can name nerv-release 3.0.0 as the version with `--skip-personal`.
+    - I3 and M1-M5 (L13).
