@@ -99,6 +99,16 @@ type doctorRun struct {
 	report doctor.Report
 	// user is the user configuration, nil when it could not be read.
 	user *config.Document
+	// tools caches installedTools: each lookup runs the tool.
+	tools installedTools
+}
+
+// installedTools looks the tools up on first use.
+func (d *doctorRun) installedTools() installedTools {
+	if d.tools == nil {
+		d.tools = lookUpTools(d.ctx, d.opts, d.home)
+	}
+	return d.tools
 }
 
 func (d *doctorRun) add(name string, status doctor.Status, detail, step string) {
@@ -232,7 +242,7 @@ func (d *doctorRun) userConfig() {
 // already reports a configuration that does not load).
 func (d *doctorRun) toolConfig() {
 	o := migrate.Options{Home: d.home, User: true, Now: d.opts.Now()}
-	setToolFileTargets(d.ctx, d.opts, d.home, &o)
+	setToolFileTargets(d.installedTools(), d.home, &o)
 	if o.TaskYAMLHome == "" && o.ReleaseYAMLHome == "" {
 		return
 	}
@@ -354,12 +364,12 @@ func (d *doctorRun) projectOrphans(top string) {
 
 func (d *doctorRun) migration(top string) {
 	o := migrate.Options{RepoRoot: top, Home: d.home, Now: d.opts.Now()}
-	setToolFileTargets(d.ctx, d.opts, d.home, &o)
+	setToolFileTargets(d.installedTools(), d.home, &o)
 	plan, err := migrate.Compute(o)
 	ctx, cancel := context.WithTimeout(d.ctx, migrateNoticeTimeout)
 	defer cancel()
 	var tools []string
-	for _, p := range pendingToolMigrations(ctx, d.opts, d.home, top) {
+	for _, p := range pendingToolMigrations(ctx, d.opts, d.installedTools(), top) {
 		rel, _ := filepath.Rel(top, aiworkflow.ProjectConfigPath(top, p.file))
 		tools = append(tools, filepath.ToSlash(rel)+" has keys to clean up ("+p.name+" migrate)")
 	}

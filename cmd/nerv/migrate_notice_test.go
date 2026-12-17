@@ -101,3 +101,24 @@ func TestDoctor_MigrationNamesToolFiles(t *testing.T) {
 		stepMigrate)
 	lacks(t, "the report", out, "release.yaml has keys")
 }
+
+// The notice runs inside the hook's short budget: each installed tool is
+// looked up (its version asked) once, not once per step.
+func TestMigrateNotice_LooksEachToolUpOnce(t *testing.T) {
+	opts, _, _ := toolMigrateWorld(t, true, true, "nerv-task", "nerv-release")
+
+	if code, _, errOut := migrateNotice(t, opts); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	lookups := map[string]int{}
+	for _, c := range opts.Runner.(*runnertest.FakeRunner).Calls {
+		if len(c.Args) > 0 && c.Args[0] == "version" {
+			lookups[c.Name]++
+		}
+	}
+	for _, bin := range []string{"/usr/bin/nerv-task", "/usr/bin/nerv-release"} {
+		if lookups[bin] != 1 {
+			t.Errorf("%s version runs = %d, want 1 (all: %v)", bin, lookups[bin], lookups)
+		}
+	}
+}

@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of under `defaults:`; a section whose tool is not installed
   stays where it is, with a warning.
 
+### Fixed
+
+- `nerv migrate`, `nerv migrate-notice`, `nerv doctor` and the install
+  offer look nerv-task and nerv-release up once per command instead of
+  once per step: the SessionStart notice starts half as many processes
+  inside its 3s budget.
+
 ### Security
 
 - `nerv migrate` prints its notes and warnings quoted when they hold
