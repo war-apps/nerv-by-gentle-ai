@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of under `defaults:`; a section whose tool is not installed
   stays where it is, with a warning.
 
+### Security
+
+- `nerv migrate` prints its notes and warnings quoted when they hold
+  control characters: they carry repository values (a key the
+  repository's `task.yaml` or `release.yaml` already sets), which could
+  reach the terminal with a raw escape sequence.
+
 ## [8.1.0] - 2026-12-04
 
 ### Added
