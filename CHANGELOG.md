@@ -7,8 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.2.0] - 2026-12-17
+
 ### Added
 
+- Configuration scopes: `config.yaml` resolves key by key from the local
+  `.ai-workflow/config.local.yaml` (only you; git ignores it through
+  `.ai-workflow/*.local.yaml*`), the repository's `.ai-workflow/config.yaml`
+  and the global `config.yaml`.
+- `nerv config show --json [--cwd <dir>]` prints the resolved
+  configuration: `values`, `sources` (the scope of each value) and
+  `warnings`; the plugin's commands and the orchestrator read it.
+- `nerv configure --set key=value --scope global|repo|local` and `--cwd`
+  save a key to one file (default global); the interactive wizard asks
+  where to save when it runs inside an initialized repository.
+- The SessionStart hook names a newer gentle-ai release of the major NERV
+  supports, with `nerv upgrade` (the hidden `nerv update-notice`, looked
+  up at most once a day within 5 seconds and cached in
+  `~/.nerv/update-check.json`; any failure is silent).
 - `nerv migrate` runs, in a repository, each installed tool's own
   `migrate --cwd <repository>` when its repository file has keys to clean
   up, so nerv-task and nerv-release move their personal keys to their
@@ -23,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A personal key (a user-scope provider key, `tasks.timer_store`,
+  `tasks.stale_after_hours`) set in the repository's `config.yaml` is
+  ignored with a warning naming nerv-task's local or global `task.yaml`;
+  `enabled`, `tasks`, `release` and `deploy` are read from the repository
+  file only.
 - `nerv migrate --user` moves the user config's tool sections, and its
   `defaults.<section>` seeds, to the top level of the tools' global files
   instead of under `defaults:`; a section whose tool is not installed
