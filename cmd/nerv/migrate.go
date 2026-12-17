@@ -353,10 +353,21 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 		return err
 	}
 	handOff := releaseMigrateRuns(plan, o)
+	// The tools' checks run once: here when nerv writes nothing (so their
+	// result stands), otherwise after nerv's own writes, which they read.
+	var pending []pendingTool
+	checked := false
 	switch {
 	case plan.Empty() && len(handOff) == 0:
+		if top != "" {
+			pending, checked = pendingToolMigrations(ctx, opts, tools, top), true
+		}
 		fmt.Fprint(stdout, migrate.Render(plan))
-		fmt.Fprintln(stdout, "nerv migrate: nothing to migrate")
+		if len(pending) == 0 {
+			fmt.Fprintln(stdout, "nerv migrate: nothing to migrate")
+		} else {
+			fmt.Fprintln(stdout, "nerv migrate: nothing of its own to write")
+		}
 	case plan.Empty() && !dryRun:
 		// An earlier run's sections still wait in release.yaml (its
 		// nerv-release migrate failed or refused): nerv has nothing of
@@ -400,7 +411,10 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 	if top == "" {
 		return nil
 	}
-	return runToolMigrations(ctx, opts, tools, top, dryRun, stdout, stderr)
+	if !checked {
+		pending = pendingToolMigrations(ctx, opts, tools, top)
+	}
+	return runToolMigrations(ctx, opts, pending, top, dryRun, stdout, stderr)
 }
 
 // toolMigration is one tool's own repository migration: its repository
@@ -460,16 +474,16 @@ func pendingToolMigrations(ctx context.Context, opts options, tools installedToo
 	return out
 }
 
-// runToolMigrations runs, for each installed tool whose repository file
-// at top has something to clean up, `<tool> migrate --cwd <top>` with
-// this terminal (its questions reach the user); a dry run only names
-// them.
-func runToolMigrations(ctx context.Context, opts options, tools installedTools, top string, dryRun bool, stdout, stderr io.Writer) error {
+// runToolMigrations runs, for each pending tool (an installed tool whose
+// repository file at top has something to clean up), `<tool> migrate
+// --cwd <top>` with this terminal (its questions reach the user); a dry
+// run only names them.
+func runToolMigrations(ctx context.Context, opts options, pending []pendingTool, top string, dryRun bool, stdout, stderr io.Writer) error {
 	runBinary := opts.RunBinary
 	if runBinary == nil {
 		runBinary = execBinary
 	}
-	for _, p := range pendingToolMigrations(ctx, opts, tools, top) {
+	for _, p := range pending {
 		line := p.line(top)
 		if dryRun {
 			fmt.Fprintf(stdout, "\nnerv migrate would then run %s: its repository file has keys to clean up\n", line)

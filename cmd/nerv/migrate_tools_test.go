@@ -119,3 +119,20 @@ func TestMigrateRepo_ToolFailureNamesTheRun(t *testing.T) {
 		contains(t, "stderr", errOut, "nerv migrate: nerv-task migrate --cwd "+top+" failed (exit ")
 	}
 }
+
+// nerv's own plan is empty but a tool's repository file has keys to clean
+// up: the output never says there is nothing to migrate before running it.
+func TestMigrateRepo_NoNothingToMigrateWhenAToolRuns(t *testing.T) {
+	opts, _, runs := toolMigrateWorld(t, true, false, "nerv-task", "nerv-release")
+
+	code, out, errOut := runMigrateCLI(t, opts)
+	if code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if len(*runs) != 1 {
+		t.Fatalf("runs = %q, want nerv-task's", *runs)
+	}
+	if strings.Contains(out, "nothing to migrate") {
+		t.Errorf("says nothing to migrate, then runs a tool:\n%s", out)
+	}
+}
