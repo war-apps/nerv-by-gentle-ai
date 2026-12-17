@@ -26,6 +26,7 @@ import (
 	"github.com/war-apps/nerv-by-gentle-ai/internal/skills"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/version"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/workflowconfig"
+	"github.com/war-apps/nerv-kit-by-gentle-ai/aiworkflow"
 )
 
 const doctorUsage = `Usage: nerv doctor [--json] [--cwd <dir>]
@@ -98,6 +99,16 @@ type doctorRun struct {
 	report doctor.Report
 	// user is the user configuration, nil when it could not be read.
 	user *config.Document
+	// tools caches installedTools: each lookup runs the tool.
+	tools installedTools
+}
+
+// installedTools looks the tools up on first use.
+func (d *doctorRun) installedTools() installedTools {
+	if d.tools == nil {
+		d.tools = lookUpTools(d.ctx, d.opts, d.home)
+	}
+	return d.tools
 }
 
 func (d *doctorRun) add(name string, status doctor.Status, detail, step string) {
@@ -231,7 +242,7 @@ func (d *doctorRun) userConfig() {
 // already reports a configuration that does not load).
 func (d *doctorRun) toolConfig() {
 	o := migrate.Options{Home: d.home, User: true, Now: d.opts.Now()}
-	setToolFileTargets(d.ctx, d.opts, d.home, &o)
+	setToolFileTargets(d.installedTools(), d.home, &o)
 	if o.TaskYAMLHome == "" && o.ReleaseYAMLHome == "" {
 		return
 	}
@@ -353,8 +364,15 @@ func (d *doctorRun) projectOrphans(top string) {
 
 func (d *doctorRun) migration(top string) {
 	o := migrate.Options{RepoRoot: top, Home: d.home, Now: d.opts.Now()}
-	setToolFileTargets(d.ctx, d.opts, d.home, &o)
+	setToolFileTargets(d.installedTools(), d.home, &o)
 	plan, err := migrate.Compute(o)
+	ctx, cancel := context.WithTimeout(d.ctx, migrateNoticeTimeout)
+	defer cancel()
+	var tools []string
+	for _, p := range pendingToolMigrations(ctx, d.opts, d.installedTools(), top) {
+		rel, _ := filepath.Rel(top, aiworkflow.ProjectConfigPath(top, p.file))
+		tools = append(tools, filepath.ToSlash(rel)+" has keys to clean up ("+p.name+" migrate)")
+	}
 	switch {
 	case err != nil:
 		d.add("migration", doctor.Fail, "nerv migrate cannot run: "+err.Error(), "Fix what nerv migrate reports, then run it")
@@ -374,7 +392,12 @@ func (d *doctorRun) migration(top string) {
 		if plan.LegacyReleaseRepo {
 			detail += ", then nerv-release migrate converts an older nerv's release and deploy configuration"
 		}
+		if len(tools) > 0 {
+			detail += "; " + strings.Join(tools, "; ")
+		}
 		d.add("migration", doctor.Warn, detail, stepMigrate)
+	case len(tools) > 0:
+		d.add("migration", doctor.Warn, strings.Join(tools, "; "), stepMigrate)
 	default:
 		d.add("migration", doctor.OK, "nothing to migrate", "")
 	}

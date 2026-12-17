@@ -57,8 +57,23 @@ run_capture() {
 run_hook() {
   local project_dir="$1" out_file="$2" err_file="$3"
   run_capture "$out_file" "$err_file" \
-    env CLAUDE_PLUGIN_ROOT="$plugin_root" CLAUDE_PROJECT_DIR="$project_dir" bash "$hook_script"
+    env PATH="${stub_dir}:${PATH}" CLAUDE_PLUGIN_ROOT="$plugin_root" CLAUDE_PROJECT_DIR="$project_dir" bash "$hook_script"
 }
+
+# A stub nerv first on PATH, so no case runs the real one (its update
+# check reads the network and writes ~/.nerv). It prints $STUB_NOTICE for
+# update-notice, appends its arguments to $STUB_LOG, and exits
+# $STUB_EXIT (0 by default).
+stub_dir="$(mktemp -d)"
+cat >"${stub_dir}/nerv" <<'STUB'
+#!/usr/bin/env bash
+[ -n "${STUB_LOG:-}" ] && echo "$*" >>"$STUB_LOG"
+[ "${1:-}" = "update-notice" ] && [ -n "${STUB_NOTICE:-}" ] && echo "$STUB_NOTICE"
+[ "${1:-}" = "migrate-notice" ] && [ -n "${STUB_MIGRATE_NOTICE:-}" ] && echo "$STUB_MIGRATE_NOTICE"
+exit "${STUB_EXIT:-0}"
+STUB
+chmod +x "${stub_dir}/nerv"
+trap 'rm -rf "$stub_dir"' EXIT
 
 # assert_empty CASE_NAME OUT_FILE EXIT
 assert_empty() {
@@ -301,6 +316,67 @@ out18="$(mktemp)"; err18="$(mktemp)"
 run_hook "$tmp18" "$out18" "$err18"; exit18=$?
 assert_empty "previous-config-disabled-silent" "$out18" "$exit18"
 rm -rf "$tmp18"; rm -f "$out18" "$err18"
+
+# --- Case 19: enabled -> the header, then nerv update-notice's line ---
+tmp19="$(mktemp -d)"
+printf 'enabled: true\n' > "$(cfg "$tmp19")"
+out19="$(mktemp)"; err19="$(mktemp)"
+STUB_NOTICE="gentle-ai 9.9.9 is available" run_hook "$tmp19" "$out19" "$err19"; exit19=$?
+if [ "$exit19" -eq 0 ] && head -n 1 "$out19" | grep -q '^# NERV orchestrator protocol' \
+  && [ "$(tail -n 1 "$out19")" = "gentle-ai 9.9.9 is available" ]; then
+  report "enabled-prints-update-notice" 0
+else
+  report "enabled-prints-update-notice" 1 "got exit=${exit19} stdout=[$(cat "$out19")]"
+fi
+rm -rf "$tmp19"; rm -f "$out19" "$err19"
+
+# --- Case 20: not enabled -> nerv is never run (NERV stays invisible) ---
+tmp20="$(mktemp -d)"
+log20="$(mktemp)"
+out20="$(mktemp)"; err20="$(mktemp)"
+STUB_LOG="$log20" STUB_NOTICE="gentle-ai 9.9.9 is available" run_hook "$tmp20" "$out20" "$err20"; exit20=$?
+if [ "$exit20" -eq 0 ] && [ ! -s "$out20" ] && [ ! -s "$log20" ]; then
+  report "disabled-never-runs-update-notice" 0
+else
+  report "disabled-never-runs-update-notice" 1 "got exit=${exit20} stdout=[$(cat "$out20")] nerv calls=[$(cat "$log20")]"
+fi
+rm -rf "$tmp20"; rm -f "$out20" "$err20" "$log20"
+
+# --- Case 21: a failing update-notice never fails the session ---
+tmp21="$(mktemp -d)"
+printf 'enabled: true\n' > "$(cfg "$tmp21")"
+out21="$(mktemp)"; err21="$(mktemp)"
+STUB_EXIT=3 run_hook "$tmp21" "$out21" "$err21"; exit21=$?
+assert_active "failing-update-notice-keeps-the-header" "$out21" "$exit21"
+rm -rf "$tmp21"; rm -f "$out21" "$err21"
+
+# --- Case 22: enabled -> nerv migrate-notice's line follows the update
+# notice ---
+tmp22="$(mktemp -d)"
+printf 'enabled: true
+' > "$(cfg "$tmp22")"
+out22="$(mktemp)"; err22="$(mktemp)"
+STUB_NOTICE="gentle-ai 9.9.9 is available" STUB_MIGRATE_NOTICE="needs a clean-up" run_hook "$tmp22" "$out22" "$err22"; exit22=$?
+if [ "$exit22" -eq 0 ] && [ "$(tail -n 2 "$out22" | head -n 1)" = "gentle-ai 9.9.9 is available" ]   && [ "$(tail -n 1 "$out22")" = "needs a clean-up" ]; then
+  report "enabled-prints-migrate-notice-after-update-notice" 0
+else
+  report "enabled-prints-migrate-notice-after-update-notice" 1 "got exit=${exit22} stdout=[$(cat "$out22")]"
+fi
+rm -rf "$tmp22"; rm -f "$out22" "$err22"
+
+# --- Case 23: a failing migrate-notice never fails the session ---
+tmp23="$(mktemp -d)"
+printf 'enabled: true
+' > "$(cfg "$tmp23")"
+log23="$(mktemp)"
+out23="$(mktemp)"; err23="$(mktemp)"
+STUB_LOG="$log23" STUB_EXIT=3 run_hook "$tmp23" "$out23" "$err23"; exit23=$?
+if [ "$exit23" -eq 0 ] && head -n 1 "$out23" | grep -q '^# NERV orchestrator protocol' && grep -qx "migrate-notice" "$log23"; then
+  report "failing-migrate-notice-keeps-the-header" 0
+else
+  report "failing-migrate-notice-keeps-the-header" 1 "got exit=${exit23} stdout=[$(cat "$out23")] nerv calls=[$(cat "$log23")]"
+fi
+rm -rf "$tmp23"; rm -f "$out23" "$err23" "$log23"
 
 echo ""
 echo "Results: ${pass_count} passed, ${fail_count} failed, ${skip_count} skipped"

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -9,9 +10,13 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/war-apps/nerv-kit-by-gentle-ai/layered"
+
 	"github.com/war-apps/nerv-by-gentle-ai/internal/configure"
+	"github.com/war-apps/nerv-by-gentle-ai/internal/paths"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/wizard"
 	"github.com/war-apps/nerv-by-gentle-ai/internal/workflowconfig"
 )
@@ -37,6 +42,15 @@ Otherwise, exactly one mode flag is required:
 
 With --init-repo:
   --repo-base <branch>      Base branch override
+
+With --set or --print:
+  --scope global|repo|local Which config.yaml to use (default global): the
+                             global file, the repository's
+                             .ai-workflow/config.yaml (shared), or its
+                             .ai-workflow/config.local.yaml (only you; git
+                             ignores it). repo and local need a repository
+                             initialized for NERV.
+  --cwd <dir>               A directory inside the repository (default ".")
 
 Other flags:
   --json                    Print the result as JSON (ignored by --print, which always does)
@@ -72,6 +86,8 @@ func runConfigure(args []string, stdout, stderr io.Writer, opts options) int {
 	skipModels := fs.Bool("skip-models", false, "")
 	skipRepos := fs.Bool("skip-repos", false, "")
 	noRefresh := fs.Bool("no-refresh", false, "")
+	scopeFlag := fs.String("scope", "", "")
+	cwd := fs.String("cwd", ".", "")
 
 	if err := fs.Parse(args); err != nil {
 		fmt.Fprint(stderr, configureUsage)
@@ -95,6 +111,15 @@ func runConfigure(args []string, stdout, stderr io.Writer, opts options) int {
 		fmt.Fprint(stderr, configureUsage)
 		return 2
 	}
+	scope, err := configure.ParseScope(*scopeFlag)
+	if err != nil {
+		fmt.Fprintf(stderr, "nerv configure: %v\n", err)
+		return 2
+	}
+	if *scopeFlag != "" && len(setArgs) == 0 && !*printMode {
+		fmt.Fprintln(stderr, "nerv configure: --scope applies to --set only: models are saved globally")
+		return 2
+	}
 
 	home, err := configure.ResolveHome(opts.Home)
 	if err != nil {
@@ -109,6 +134,13 @@ func runConfigure(args []string, stdout, stderr io.Writer, opts options) int {
 		}
 	}
 	deps := configure.Deps{Home: home, FS: opts.PluginFS, Runner: opts.Runner, Now: opts.Now, LookPath: opts.LookPath, Getenv: opts.Getenv}
+	if scope != layered.Global {
+		scoped, code := repositoryScope(stdout, opts, home, *configOverride, *cwd, scope, len(setArgs) > 0)
+		if code != 0 {
+			return code
+		}
+		paths.Config, paths.Scope = scoped, scope
+	}
 
 	switch {
 	case *printMode:
@@ -136,6 +168,7 @@ func runConfigure(args []string, stdout, stderr io.Writer, opts options) int {
 	default:
 		wizOpts := wizard.Options{
 			Paths:        paths,
+			Cwd:          wizardCwd(opts, *answersFile, *cwd),
 			SettingsPath: opts.Settings,
 			Color:        colorOutput(opts),
 			SkipSkills:   *skipSkills,
@@ -235,4 +268,58 @@ func emitMutation(stdout io.Writer, result configure.Result, err error, jsonOut 
 		fmt.Fprintf(stdout, "Warning: %s\n", w)
 	}
 	return 0
+}
+
+// repositoryScope is the repository or local config.yaml for cwd, after
+// checking the repository is initialized for NERV; when writing, a local
+// file is first kept out of git. code is the exit code to return when it
+// is not 0.
+func repositoryScope(stdout io.Writer, opts options, home, configOverride, cwd string, scope layered.Layer, writing bool) (path string, code int) {
+	ctx := context.Background()
+	p, err := configure.LayeredPaths(ctx, opts.Runner, home, configOverride, cwd)
+	if err != nil {
+		fmt.Fprintf(stdout, "nerv: %v\n", err)
+		return "", 2
+	}
+	dir := p.Root
+	if dir == "" {
+		dir, _ = filepath.Abs(cwd)
+	}
+	initialized := false
+	if p.Root != "" {
+		if err := paths.RefusePreviousProject(p.Root); err != nil {
+			fmt.Fprintln(stdout, err.Error())
+			return "", 1
+		}
+		if initialized, err = configure.Initialized(p.Root); err != nil {
+			fmt.Fprintf(stdout, "nerv: %v\n", err)
+			return "", 2
+		}
+	}
+	if !initialized {
+		fmt.Fprintf(stdout, "%s is not initialized for NERV: run nerv configure --init-repo %s\n", dir, dir)
+		return "", 1
+	}
+	if scope == layered.Repo {
+		return p.Repo, 0
+	}
+	if !writing {
+		return p.Local, 0
+	}
+	if _, err := layered.EnsureIgnored(ctx, opts.Runner, p.Root); err != nil {
+		fmt.Fprintf(stdout, "nerv: %v\n", err)
+		return "", 2
+	}
+	return p.Local, 0
+}
+
+// wizardCwd is where the wizard looks for an initialized repository to
+// offer the save scope: only in an interactive run. A scripted run
+// (--answers, or no terminal) asks nothing new, so existing answer files
+// keep their meaning, and saves globally.
+func wizardCwd(opts options, answersFile, cwd string) string {
+	if answersFile != "" || !opts.IsTerminal() {
+		return ""
+	}
+	return cwd
 }

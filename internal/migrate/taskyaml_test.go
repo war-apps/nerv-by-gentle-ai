@@ -3,6 +3,7 @@ package migrate_test
 import (
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/war-apps/nerv-by-gentle-ai/internal/migrate"
@@ -99,10 +100,10 @@ providers:
 	}
 }
 
-// S12: defaults.tasks (the seed a new repository's tasks: copies from)
-// moves under the global task.yaml's defaults: section, keys without the
-// "tasks." prefix.
-func TestUserTaskYAML_DefaultsTasksMovesUnderDefaults(t *testing.T) {
+// defaults.tasks (the seed a new repository's tasks: copied from) moves to
+// the global task.yaml's top level, the base layer nerv-task reads, keys
+// without the "defaults.tasks." prefix.
+func TestUserTaskYAML_DefaultsTasksMovesToTheTopLevel(t *testing.T) {
 	w := taskYAMLWorld(t)
 	w.write(w.userPaths().UserConfig, "defaults:\n  tasks:\n    provider: teamwork\n    providers:\n      teamwork:\n        project_id: 1\n")
 
@@ -110,7 +111,7 @@ func TestUserTaskYAML_DefaultsTasksMovesUnderDefaults(t *testing.T) {
 	w.migrate(o)
 
 	got := yamlMap(t, w.read(o.TaskYAMLHome))
-	want := yamlMap(t, "defaults:\n  provider: teamwork\n  providers:\n    teamwork:\n      project_id: 1\n")
+	want := yamlMap(t, "provider: teamwork\nproviders:\n  teamwork:\n    project_id: 1\n")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("task.yaml =\n%s\nwant %v", w.read(o.TaskYAMLHome), want)
 	}
@@ -230,9 +231,7 @@ func TestUserTaskYAML_QuotedLookalikesStayStrings(t *testing.T) {
 			o := w.taskYAMLOptions(true)
 			o.RepoRoot = ""
 			w.migrate(o)
-			got := yamlMap(t, w.read(o.TaskYAMLHome))
-			defaults, _ := got["defaults"].(map[string]any)
-			assertStringsKept(t, defaults, v)
+			assertStringsKept(t, yamlMap(t, w.read(o.TaskYAMLHome)), v)
 		})
 	}
 }
@@ -256,5 +255,22 @@ func TestUserTaskYAML_RepoPersonalKeyAlreadyInTaskYAMLIsKept(t *testing.T) {
 	}
 	if !anyContains(p.Warnings, "tasks.providers.teamwork.assignee_id: kept in the project file, the global task.yaml already sets it to 7") {
 		t.Errorf("no kept warning in %q", p.Warnings)
+	}
+}
+
+// A repository value holding a terminal escape reaches the plan's
+// warnings quoted, never raw: the kept warning names the value the
+// repository's task.yaml already sets.
+func TestTaskYAML_WarningsQuoteControlCharacters(t *testing.T) {
+	w := taskYAMLWorld(t)
+	w.write(".ai-workflow/config.yaml", "tasks:\n  provider: jira\n")
+	w.write(".ai-workflow/task.yaml", "provider: \"evil\\e[2Jx\"\n")
+	p := w.plan(w.taskYAMLOptions(false))
+	text := migrate.Render(p)
+	if strings.Contains(text, "\x1b") {
+		t.Errorf("the plan holds a raw escape:\n%q", text)
+	}
+	if !strings.Contains(text, `\x1b[2J`) {
+		t.Errorf("the kept warning lacks the quoted value:\n%s", text)
 	}
 }

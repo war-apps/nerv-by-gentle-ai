@@ -16,9 +16,13 @@ creates no `odd/` file.
    On failure, tell the user NERV requires a git repository and stop — do
    not create any file.
 
-2. **Read existing config.** Read the user config (the path `nerv configure --print --json` reports as `config_path`: `~/.config/ai-workflow/config.yaml` on Linux, `%AppData%\ai-workflow\config.yaml` on Windows) (user scope) if
-   present, and `<repo>/.ai-workflow/config.yaml` (project scope) if present. Merge
-   per the standard precedence (project overrides user key by key). A
+2. **Read existing config.** Run `nerv config show --json --cwd <repo>`: its
+   `values` are the configuration resolved from the user config (the path
+   `nerv configure --print --json` reports as `config_path`:
+   `~/.config/ai-workflow/config.yaml` on Linux, `%AppData%\ai-workflow\config.yaml`
+   on Windows), `<repo>/.ai-workflow/config.yaml` and
+   `<repo>/.ai-workflow/config.local.yaml`, whichever exist. Never merge the
+   files yourself. A
    `tasks:`, `release:` or `deploy:` section is not NERV's: those settings
    belong to the nerv-task and nerv-release tools, and `nerv migrate` moves
    them to the tools' own files. Never
@@ -50,7 +54,7 @@ creates no `odd/` file.
    how to override a role's model/effort without guessing a value:
 
    ```yaml
-   # models:                           # per-role model and effort; project overrides user, key by key
+   # models:                           # per-role model and effort; local overrides repository overrides global
    #   aoba: { model: sonnet, effort: low }
    #   asuka: { model: sonnet, effort: medium }
    #   balthasar: { model: sonnet, effort: medium }
@@ -83,6 +87,14 @@ creates no `odd/` file.
    committed. Create `.nerv/.gitignore` with the single line `*` when it is
    missing, so the runtime folder (artifacts, the orchestrator lock, logs) is
    never committed.
+
+   When step 3 asked anything, ask once where its answers go: the
+   repository file (shared with the team, the default), local
+   (`.ai-workflow/config.local.yaml`, only this user) or global (every
+   repository). For repository, they go in the file above. Otherwise write
+   the file above without them and, once it carries `enabled: true`, save
+   them with `nerv configure --set key=value --scope local|global --cwd <repo> --json`
+   (nerv adds the local file to `.gitignore`).
 
 5. **Bootstrap the skill registry.** Run `gentle-ai skill-registry refresh
    --cwd <repo>` to write `.atl/skill-registry.md`. If `gentle-ai` is not

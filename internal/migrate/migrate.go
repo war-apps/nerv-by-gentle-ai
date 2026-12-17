@@ -136,10 +136,10 @@ func (p *Plan) InstallCommand() string {
 }
 
 func (p *Plan) note(format string, args ...any) {
-	p.Notes = append(p.Notes, fmt.Sprintf(format, args...))
+	p.Notes = append(p.Notes, terminalText(fmt.Sprintf(format, args...)))
 }
 func (p *Plan) warn(format string, args ...any) {
-	p.Warnings = append(p.Warnings, fmt.Sprintf(format, args...))
+	p.Warnings = append(p.Warnings, terminalText(fmt.Sprintf(format, args...)))
 }
 
 func refuse(format string, args ...any) error {
@@ -165,7 +165,7 @@ func Compute(o Options) (*Plan, error) {
 		}
 	}
 	if user != nil {
-		if err := moveUserDefaults(p, o, user); err != nil {
+		if err := prepareUserSections(p, o, user); err != nil {
 			return nil, err
 		}
 		if err := moveUserTaskYAML(p, o, user); err != nil {

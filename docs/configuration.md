@@ -1,10 +1,29 @@
 # Configuration schema
 
-Every Nerv by Gentle-AI setting lives in one of two files with the same
-schema: user scope `~/.config/ai-workflow/config.yaml` (personal
-defaults, never committed) and project scope `<repo>/.ai-workflow/config.yaml`
-(committed). Project overrides user key by key; a missing key falls back
-to the user file, then to the built-in default. Task, release and deploy
+Every Nerv by Gentle-AI setting lives in one of three files with the same
+schema, highest first:
+
+| Scope | File | Who sees it |
+|---|---|---|
+| local | `<repo>/.ai-workflow/config.local.yaml` | only you: git ignores it (`.ai-workflow/*.local.yaml*` in `.gitignore`, which nerv adds) |
+| repository | `<repo>/.ai-workflow/config.yaml` | the team: committed |
+| global | `~/.config/ai-workflow/config.yaml` | only you, in every repository |
+
+A higher file overrides a lower one key by key (maps merge, a scalar or a
+list replaces the lower one whole); a key no file sets keeps its built-in
+default. NERV itself runs only in repositories initialized for
+NERV (`enabled: true` in the repository file). `enabled`, `tasks`,
+`release` and `deploy` are read from the repository file only, and the
+personal keys (the user-scope provider keys, `tasks.timer_store`,
+`tasks.stale_after_hours`) never from it: nerv ignores them there with a
+warning naming nerv-task's local or global `task.yaml` to move them to.
+
+`nerv config show --json [--cwd <dir>]` prints the resolved configuration:
+`values`, `sources` (the scope each value came from) and `warnings`; the
+plugin's commands and the orchestrator read it instead of the files.
+`nerv configure --set key=value --scope global|repo|local` saves a key to
+one file (default global; repo and local need an initialized repository),
+and the interactive wizard asks where to save when it runs inside one (an `--answers` run saves globally). Repository writes keep no `.bak` file: git history is their backup. Task, release and deploy
 settings are not nerv's: they belong to the nerv-task and nerv-release
 tools and live in their own files (see
 [Task, release and deploy settings](#task-release-and-deploy-settings)).
@@ -40,7 +59,7 @@ The files used before are no longer read:
   line naming it and saying that `nerv migrate` moves it.
 
 ```yaml
-# ~/.config/ai-workflow/config.yaml (user) and <repo>/.ai-workflow/config.yaml (project): same schema
+# global config.yaml, <repo>/.ai-workflow/config.yaml and config.local.yaml: same schema
 enabled: true                       # project scope only: activates NERV in this repo
 skills:                             # stacks per consuming role; names must exist in .atl/skill-registry.md
   testing: [tdd, playwright-best-practices]                        # ritsuko, kaworu, maya

@@ -9,14 +9,13 @@ import (
 	"github.com/war-apps/nerv-by-gentle-ai/internal/workflowconfig"
 )
 
-// moveUserDefaults moves the user configuration's run-time keys of the
-// extensions' sections (tasks, release, deploy) under defaults.<section>:
-// at run time those sections are read from the project only, and a
-// default is what the setup flows copy into a project. The personal keys
-// (workflowconfig.Personal's frozen ones: the scope: user provider keys,
-// the timer store) stay where they are. A section whose defaults are
-// already set is reported and left alone.
-func moveUserDefaults(p *Plan, o Options, u *userState) error {
+// prepareUserSections readies the user configuration's extension sections
+// (tasks, release, deploy and their defaults.<section> seeds) for the move
+// to the tools' global files (moveUserTaskYAML, moveUserReleaseYAML): it
+// converts the task keys, hands the legacy deploy script targets over,
+// and reports the sections of a tool that is not installed, which stay
+// where they are.
+func prepareUserSections(p *Plan, o Options, u *userState) error {
 	// The task conversions first, so a removed provider is dropped rather
 	// than moved into a seed; on a converted file they change nothing.
 	if err := migrateTasks(p, u.doc, "user config"); err != nil {
@@ -35,56 +34,33 @@ func moveUserDefaults(p *Plan, o Options, u *userState) error {
 		}
 	}
 	legacy.finish(p, &p.LegacyReleaseUser)
-	var personal workflowconfig.Personal
-	runTime, err := workflowconfig.RunTimeUserKeys(u.doc, personal)
+	root, err := parseYAML(u.doc.String())
 	if err != nil {
 		return refuse("the user config %s is not valid YAML: %v", u.path, err)
 	}
-	for _, section := range workflowconfig.Sections {
-		keys := slices.DeleteFunc(slices.Clone(runTime), func(k string) bool { return !strings.HasPrefix(k, section+".") })
-		if len(keys) == 0 {
+	for _, tool := range []struct {
+		home, name string
+		sections   []string
+	}{
+		{o.TaskYAMLHome, "nerv-task", []string{"tasks"}},
+		{o.ReleaseYAMLHome, "nerv-release", releaseSections},
+	} {
+		if tool.home != "" {
 			continue
 		}
-		list := strings.Join(keys, ", ")
-		block, found := u.doc.Block(section)
-		if !found {
-			p.warn("user config: %s: no longer read at run time; move it under defaults.%s by hand", list, section)
-			continue
+		var present []string
+		for _, section := range tool.sections {
+			for _, path := range []string{section, workflowconfig.DefaultsKey + "." + section} {
+				if nodeAt(root, path) != nil {
+					present = append(present, path+":")
+				}
+			}
 		}
-		if d := workflowconfig.Defaults(u.doc); d != nil && d.KeyExists(section) {
-			p.warn("user config: %s: kept, defaults.%s is already set; merge it into defaults.%s by hand", list, section, section)
-			continue
+		if len(present) > 0 {
+			p.warn("user config: %s kept: %s is not installed", strings.Join(present, ", "), tool.name)
 		}
-		moved, kept := config.Parse(block), config.Parse(block)
-		if err := workflowconfig.Strip(moved, section, personal.Has); err != nil {
-			return err
-		}
-		if err := workflowconfig.Strip(kept, section, func(k string) bool { return !personal.Has(k) }); err != nil {
-			return err
-		}
-		keptBlock, _ := kept.Block(section)
-		u.doc.SetBlock(section, keptBlock)
-		movedBlock, _ := moved.Block(section)
-		appendDefaults(u.doc, movedBlock)
-		p.note("user config: %s moved under defaults.%s: a default that the setup commands copy into a project, never read at run time", list, section)
 	}
 	return nil
-}
-
-// appendDefaults adds a top-level block, indented one level, at the end of
-// doc's defaults: section (created when missing).
-func appendDefaults(doc *config.Document, block string) {
-	lines := strings.Split(strings.TrimRight(block, "\n"), "\n")
-	for i, l := range lines {
-		if strings.TrimSpace(l) != "" {
-			lines[i] = "  " + l
-		}
-	}
-	head := workflowconfig.DefaultsKey + ":"
-	if existing, found := doc.Block(workflowconfig.DefaultsKey); found {
-		head = strings.TrimRight(existing, "\n")
-	}
-	doc.SetBlock(workflowconfig.DefaultsKey, head+"\n"+strings.Join(lines, "\n"))
 }
 
 // seedTaskProvider copies the user's tasks.provider (userProvider) into a
