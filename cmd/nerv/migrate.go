@@ -54,8 +54,9 @@ Moves a repository (and, with --user, your user configuration) from nerv
     release.yaml, with --user), leaves a deploy-<name> provider where it
     is, and, once its steps are written, runs nerv-release migrate --cwd
     <repository> (and nerv-release migrate --user), which converts them
-    (with --skip-personal: it has no terminal, and the personal keys are
-    offered afterwards, on a terminal);
+    (with --skip-personal, nerv-release 3.0.0 or later: it has no
+    terminal, and the personal keys are offered afterwards, on a
+    terminal);
     a later run runs nerv-release migrate again while release.yaml
     still holds an older section (when it failed or refused before);
     without nerv-release, nerv migrate refuses, naming the file, the
