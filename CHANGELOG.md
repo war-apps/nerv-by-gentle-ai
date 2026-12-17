@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The SessionStart notice's 3s bound holds on Windows too (nerv-kit
+  0.3.1): a cancelled git no longer keeps it waiting on a process git
+  started.
 - `nerv migrate`, `nerv migrate-notice`, `nerv doctor` and the install
   offer look nerv-task and nerv-release up once per command instead of
   once per step: the SessionStart notice starts half as many processes
