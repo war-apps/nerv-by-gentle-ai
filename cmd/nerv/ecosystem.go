@@ -197,7 +197,9 @@ func disableOrphans(ctx context.Context, stdout io.Writer, opts options, home st
 // code: a plan that cannot be computed or applied is a warning.
 func offerToolMigration(ctx context.Context, stdout io.Writer, opts options, home string) {
 	o := migrate.Options{Home: home, User: true, Now: opts.Now()}
-	nervRelease := setToolFileTargets(ctx, opts, home, &o)
+	installed := lookUpTools(ctx, opts, home)
+	setToolFileTargets(installed, home, &o)
+	nervRelease := installed["nerv-release"]
 	if o.TaskYAMLHome == "" && o.ReleaseYAMLHome == "" {
 		return
 	}

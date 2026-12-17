@@ -3,6 +3,7 @@ package migrate_test
 import (
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/war-apps/nerv-by-gentle-ai/internal/migrate"
@@ -254,5 +255,22 @@ func TestUserTaskYAML_RepoPersonalKeyAlreadyInTaskYAMLIsKept(t *testing.T) {
 	}
 	if !anyContains(p.Warnings, "tasks.providers.teamwork.assignee_id: kept in the project file, the global task.yaml already sets it to 7") {
 		t.Errorf("no kept warning in %q", p.Warnings)
+	}
+}
+
+// A repository value holding a terminal escape reaches the plan's
+// warnings quoted, never raw: the kept warning names the value the
+// repository's task.yaml already sets.
+func TestTaskYAML_WarningsQuoteControlCharacters(t *testing.T) {
+	w := taskYAMLWorld(t)
+	w.write(".ai-workflow/config.yaml", "tasks:\n  provider: jira\n")
+	w.write(".ai-workflow/task.yaml", "provider: \"evil\\e[2Jx\"\n")
+	p := w.plan(w.taskYAMLOptions(false))
+	text := migrate.Render(p)
+	if strings.Contains(text, "\x1b") {
+		t.Errorf("the plan holds a raw escape:\n%q", text)
+	}
+	if !strings.Contains(text, `\x1b[2J`) {
+		t.Errorf("the kept warning lacks the quoted value:\n%s", text)
 	}
 }

@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   git-ignored local files on your yes; without a terminal, and with
   `--dry-run`, it only names those runs. The hand-off of an older nerv's
   release sections runs `nerv-release migrate --skip-personal`, which
-  needs a nerv-release that knows that flag.
+  needs nerv-release 3.0.0 or later.
 - The SessionStart hook prints one line when the repository's
   configuration needs a clean-up, telling the session to offer
   `nerv migrate` (hidden `nerv migrate-notice`); `nerv doctor` names the
@@ -27,6 +27,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `defaults.<section>` seeds, to the top level of the tools' global files
   instead of under `defaults:`; a section whose tool is not installed
   stays where it is, with a warning.
+
+### Fixed
+
+- The SessionStart notice's 3s bound holds on Windows too (nerv-kit
+  0.3.1): a cancelled git no longer keeps it waiting on a process git
+  started.
+- `nerv migrate`, `nerv migrate-notice`, `nerv doctor` and the install
+  offer look nerv-task and nerv-release up once per command instead of
+  once per step: the SessionStart notice starts half as many processes
+  inside its 3s budget.
+- `nerv migrate` no longer prints "nothing to migrate" before running a
+  tool's repository migration: with nothing of its own to write it says
+  so, then runs the tool.
+
+### Security
+
+- `nerv migrate` prints its notes and warnings quoted when they hold
+  control characters: they carry repository values (a key the
+  repository's `task.yaml` or `release.yaml` already sets), which could
+  reach the terminal with a raw escape sequence.
 
 ## [8.1.0] - 2026-12-04
 

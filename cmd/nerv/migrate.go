@@ -54,8 +54,9 @@ Moves a repository (and, with --user, your user configuration) from nerv
     release.yaml, with --user), leaves a deploy-<name> provider where it
     is, and, once its steps are written, runs nerv-release migrate --cwd
     <repository> (and nerv-release migrate --user), which converts them
-    (with --skip-personal: it has no terminal, and the personal keys are
-    offered afterwards, on a terminal);
+    (with --skip-personal, nerv-release 3.0.0 or later: it has no
+    terminal, and the personal keys are offered afterwards, on a
+    terminal);
     a later run runs nerv-release migrate again while release.yaml
     still holds an older section (when it failed or refused before);
     without nerv-release, nerv migrate refuses, naming the file, the
@@ -181,15 +182,27 @@ func catalogueToolPath(ctx context.Context, opts options, home, name string) str
 	return ""
 }
 
+// installedTools is where each tool nerv migrates files for is installed
+// (name -> path), "" for one that is not. Each lookup runs the tool, so a
+// command looks them up once and passes this along.
+type installedTools map[string]string
+
+// lookUpTools looks nerv-task and nerv-release up, once each.
+func lookUpTools(ctx context.Context, opts options, home string) installedTools {
+	tools := installedTools{}
+	for _, name := range []string{"nerv-task", "nerv-release"} {
+		tools[name] = catalogueToolPath(ctx, opts, home, name)
+	}
+	return tools
+}
+
 // setToolFileTargets points o at the own files of every catalogue tool
 // installed (S2, S12): nerv-task's task.yaml and nerv-release's
 // release.yaml, the repository's when o.RepoRoot is set and, with o.User,
 // the global ones. A tool not installed leaves its targets "", so its
 // sections stay in config.yaml, unchanged. nerv migrate,
 // nerv doctor and the install/upgrade offer all build their options here.
-// It returns where nerv-release is installed ("" when it is not), for
-// nerv migrate to run nerv-release migrate.
-func setToolFileTargets(ctx context.Context, opts options, home string, o *migrate.Options) (nervRelease string) {
+func setToolFileTargets(tools installedTools, home string, o *migrate.Options) {
 	// The global files sit next to the user config.yaml nerv migrates, in
 	// the directory paths.Resolve already chose: the real environment
 	// (XDG_CONFIG_HOME, %AppData%) applies to the real home only, never to
@@ -197,7 +210,7 @@ func setToolFileTargets(ctx context.Context, opts options, home string, o *migra
 	global := func(tool string) string {
 		return filepath.Join(filepath.Dir(paths.Resolve(home).UserConfig), tool+".yaml")
 	}
-	if catalogueToolPath(ctx, opts, home, "nerv-task") != "" {
+	if tools["nerv-task"] != "" {
 		if o.RepoRoot != "" {
 			o.TaskYAMLRepo = aiworkflow.ProjectConfigPath(o.RepoRoot, taskYAMLTool)
 		}
@@ -205,8 +218,7 @@ func setToolFileTargets(ctx context.Context, opts options, home string, o *migra
 			o.TaskYAMLHome = global(taskYAMLTool)
 		}
 	}
-	nervRelease = catalogueToolPath(ctx, opts, home, "nerv-release")
-	if nervRelease != "" {
+	if tools["nerv-release"] != "" {
 		if o.RepoRoot != "" {
 			o.ReleaseYAMLRepo = aiworkflow.ProjectConfigPath(o.RepoRoot, releaseYAMLTool)
 		}
@@ -214,7 +226,6 @@ func setToolFileTargets(ctx context.Context, opts options, home string, o *migra
 			o.ReleaseYAMLHome = global(releaseYAMLTool)
 		}
 	}
-	return nervRelease
 }
 
 // releaseMigrateRun is one nerv-release migrate run: its arguments, and
@@ -335,16 +346,29 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 		top = "" // --user outside a repository: the user configuration only.
 	}
 	o := migrate.Options{RepoRoot: top, Home: home, User: user, Now: opts.Now(), Force: force}
-	nervRelease := setToolFileTargets(ctx, opts, home, &o)
+	tools := lookUpTools(ctx, opts, home)
+	setToolFileTargets(tools, home, &o)
+	nervRelease := tools["nerv-release"]
 	plan, err := migrate.Compute(o)
 	if err != nil {
 		return err
 	}
 	handOff := releaseMigrateRuns(plan, o)
+	// The tools' checks run once: here when nerv writes nothing (so their
+	// result stands), otherwise after nerv's own writes, which they read.
+	var pending []pendingTool
+	checked := false
 	switch {
 	case plan.Empty() && len(handOff) == 0:
+		if top != "" {
+			pending, checked = pendingToolMigrations(ctx, opts, tools, top), true
+		}
 		fmt.Fprint(stdout, migrate.Render(plan))
-		fmt.Fprintln(stdout, "nerv migrate: nothing to migrate")
+		if len(pending) == 0 {
+			fmt.Fprintln(stdout, "nerv migrate: nothing to migrate")
+		} else {
+			fmt.Fprintln(stdout, "nerv migrate: nothing of its own to write")
+		}
 	case plan.Empty() && !dryRun:
 		// An earlier run's sections still wait in release.yaml (its
 		// nerv-release migrate failed or refused): nerv has nothing of
@@ -388,7 +412,10 @@ func migrateRun(ctx context.Context, cwd string, dryRun, user, install, force bo
 	if top == "" {
 		return nil
 	}
-	return runToolMigrations(ctx, opts, home, top, dryRun, stdout, stderr)
+	if !checked {
+		pending = pendingToolMigrations(ctx, opts, tools, top)
+	}
+	return runToolMigrations(ctx, opts, pending, top, dryRun, stdout, stderr)
 }
 
 // toolMigration is one tool's own repository migration: its repository
@@ -432,10 +459,10 @@ func (p pendingTool) line(top string) string { return p.name + " migrate --cwd "
 // pendingToolMigrations are the installed tools whose repository file at
 // top has keys to clean up. A check that fails, times out or cannot be
 // read counts as nothing pending.
-func pendingToolMigrations(ctx context.Context, opts options, home, top string) []pendingTool {
+func pendingToolMigrations(ctx context.Context, opts options, tools installedTools, top string) []pendingTool {
 	var out []pendingTool
 	for _, m := range toolMigrations {
-		bin := catalogueToolPath(ctx, opts, home, m.name)
+		bin := tools[m.name]
 		if bin == "" {
 			continue
 		}
@@ -448,16 +475,16 @@ func pendingToolMigrations(ctx context.Context, opts options, home, top string) 
 	return out
 }
 
-// runToolMigrations runs, for each installed tool whose repository file
-// at top has something to clean up, `<tool> migrate --cwd <top>` with
-// this terminal (its questions reach the user); a dry run only names
-// them.
-func runToolMigrations(ctx context.Context, opts options, home, top string, dryRun bool, stdout, stderr io.Writer) error {
+// runToolMigrations runs, for each pending tool (an installed tool whose
+// repository file at top has something to clean up), `<tool> migrate
+// --cwd <top>` with this terminal (its questions reach the user); a dry
+// run only names them.
+func runToolMigrations(ctx context.Context, opts options, pending []pendingTool, top string, dryRun bool, stdout, stderr io.Writer) error {
 	runBinary := opts.RunBinary
 	if runBinary == nil {
 		runBinary = execBinary
 	}
-	for _, p := range pendingToolMigrations(ctx, opts, home, top) {
+	for _, p := range pending {
 		line := p.line(top)
 		if dryRun {
 			fmt.Fprintf(stdout, "\nnerv migrate would then run %s: its repository file has keys to clean up\n", line)

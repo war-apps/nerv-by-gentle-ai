@@ -22,7 +22,8 @@ var migrateNoticeTimeout = 3 * time.Second
 // tool's file with keys to clean up. Any error gives nil.
 func repoCleanupPending(ctx context.Context, opts options, home, top string) []string {
 	o := migrate.Options{RepoRoot: top, Home: home, Now: opts.Now()}
-	setToolFileTargets(ctx, opts, home, &o)
+	tools := lookUpTools(ctx, opts, home)
+	setToolFileTargets(tools, home, &o)
 	plan, err := migrate.Compute(o)
 	if err != nil {
 		return nil
@@ -31,7 +32,7 @@ func repoCleanupPending(ctx context.Context, opts options, home, top string) []s
 	if !plan.Empty() || plan.LegacyReleaseRepo {
 		names = append(names, ".ai-workflow/config.yaml")
 	}
-	for _, p := range pendingToolMigrations(ctx, opts, home, top) {
+	for _, p := range pendingToolMigrations(ctx, opts, tools, top) {
 		rel, err := filepath.Rel(top, aiworkflow.ProjectConfigPath(top, p.file))
 		if err != nil {
 			return nil
