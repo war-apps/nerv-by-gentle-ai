@@ -292,8 +292,8 @@ Agent tool `description` — before the pointer.
 FULL adds these event types to the same append-only log, same shape
 (`{ts, phase, actor, event_type, payload_ref}`):
 
-- `corner_case_relayed` — Ikari relayed Ritsuko's corner-case questions to
-  the user as one grouped blocking prompt.
+- `corner_case_relayed` — Ikari relayed one round of Ritsuko's
+  corner-case questions to the user as one grouped blocking prompt.
 - `corner_case_answer` — the user's answer was recorded verbatim into
   the test plan's `### Answers` in the ODD document's `## Log`.
 - `vote_cast` — one MAGI member's vote for one task in one round (one
@@ -365,15 +365,21 @@ former per-change plan files; its sections are authored by NERV roles (full tabl
   | S1 | {path} | {case name} | unit\|integration\|e2e | {expected behavior} |
 
   ### Corner-case questions
-  1. {question} — options: {option a} / {option b} / ...
+  #### Round 1
+  Q1. {question} — options: {option a} / {option b} / ... — recommended: {answer}
 
   ### Answers
-  1. {the user's answer, recorded verbatim by Ikari after relaying the
-     question as part of one grouped blocking prompt}
+  #### Round 1
+  Q1. {the user's answer, recorded verbatim by Ikari after relaying the
+      round as one grouped blocking prompt}
 ```
 
-`### Answers` starts empty when the entry is written; Ikari fills it after
-the user responds, never before, never on the user's behalf. An answer
+The questions follow Ritsuko's grilling interview (FULL pipeline, Grilling
+rounds): each relaunch adds the next `#### Round {r}` under both headings,
+question numbers continue across rounds, and the interview closes when
+Ritsuko returns `frontier: empty`. `### Answers` starts empty when the
+entry is written; Ikari fills each round after the user responds, never
+before, never on the user's behalf. An answer
 that changes a requirement also gets its own verbatim `## Log` entry, and
 Misato rewrites only the affected `S#`.
 

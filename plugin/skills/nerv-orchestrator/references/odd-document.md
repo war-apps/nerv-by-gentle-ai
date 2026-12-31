@@ -105,7 +105,7 @@ role that owns it.
 | `criticality.md` | `Criticality` column (detail stays in `nerv/criticality.md`) | Hyuga writes the file; Ikari copies the column |
 | `votes.md` | `MAGI` column: result, rule, round, frozen (detail stays in `nerv/votes.md`) | Ikari |
 | `exploration.md`, `exploration-light.md` | `nerv/` files, plus a one-line `## Log` pointer | Ikari writes Ritsuko's text verbatim |
-| `nerv/test-plan.md` | one `## Log` entry, `test plan`: cases per `S#`, `### Corner-case questions`, `### Answers` | Ikari, verbatim from Ritsuko; Ikari fills `### Answers` with the user's words |
+| `nerv/test-plan.md` | one `## Log` entry, `test plan`: cases per `S#`, `### Corner-case questions` and `### Answers`, one `#### Round {r}` each per grilling round | Ikari, verbatim from Ritsuko; Ikari fills `### Answers` with the user's words |
 | plan gate, issue gate, rulings | one `## Log` entry each (rulings also in their `nerv/` file) | Ikari; Misato for rulings |
 | Maya's verdict, the RDD receipts | one `## Log` evidence line each (detail in `nerv/maya-report.md` and the deliberation log) | Ikari |
 | `status: done` in `tasks.md`, the archive | `Status` per task row, and a close entry in `## Log` | Ikari |

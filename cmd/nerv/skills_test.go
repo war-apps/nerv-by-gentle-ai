@@ -15,7 +15,7 @@ import (
 // --json array shapes); the forwarder cases (root tools/install-skills.ps1)
 // are N/A now that there is no separate forwarder script.
 
-func TestRunSkills_DryRun_FreshDir_PrintsNineInstallLinesAndExitsZero(t *testing.T) {
+func TestRunSkills_DryRun_FreshDir_PrintsElevenInstallLinesAndExitsZero(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	home := t.TempDir()
 
@@ -30,8 +30,8 @@ func TestRunSkills_DryRun_FreshDir_PrintsNineInstallLinesAndExitsZero(t *testing
 			installLines++
 		}
 	}
-	if installLines != 9 {
-		t.Errorf("install lines = %d, want 9; stdout:\n%s", installLines, stdout.String())
+	if installLines != 11 {
+		t.Errorf("install lines = %d, want 11; stdout:\n%s", installLines, stdout.String())
 	}
 }
 

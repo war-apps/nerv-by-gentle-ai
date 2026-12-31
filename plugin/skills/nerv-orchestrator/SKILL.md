@@ -405,9 +405,10 @@ ritsuko, kaworu, maya; `code` → pilots; `best-practices` → balthasar;
 which carries the security lens), resolves each name to its
 exact path through `.atl/skill-registry.md` following the registry protocol
 in `skill-resolver.md` (cap 5 per launch), and injects the
-`## Skills to load before work` block with exact paths. Names that fail to
-resolve are reported once to the user in the same turn and skipped — never
-silently dropped without mention.
+`## Skills to load before work` block with exact paths. Ritsuko's `MODE: test-plan`
+launch always adds `grilling` (her corner-case interview method; it counts toward the
+cap). Names that fail to resolve are reported once to the user in the same turn and
+skipped — never silently dropped without mention.
 
 ## Gatekeeper
 

@@ -21,7 +21,7 @@ the table below or downgrade FULL to LIGHT or DIRECT mid-run.
 |---|---|---|---|---|
 | 0. Preflight | Ikari, `task:dispatcher` (only when the nerv-task tool is installed), Aoba | — | `run.started` envelopes; worktree/branch state | user HARD if asked |
 | 1. Intel | `nerv:ritsuko` (MODE: intel) | feature scope, the ODD document, skills | `nerv/exploration.md` (Ikari writes it to its locator, plus a `## Log` pointer) | gatekeeper |
-| 2. Test plan | `nerv:ritsuko` (MODE: test-plan) | `nerv/exploration.md`, the seeded `## Specs`, skills | the test-plan `## Log` entry (cases per `S#`, `### Corner-case questions`), appended verbatim by Ikari | **user HARD** — Ikari relays the questions as one grouped blocking prompt; the answers are written into `### Answers` and gate the plan |
+| 2. Test plan | `nerv:ritsuko` (MODE: test-plan) | `nerv/exploration.md`, the seeded `## Specs`, skills (always `grilling`); from round 2, the test-plan entry and the round number | the test-plan `## Log` entry (cases per `S#`, `### Corner-case questions` round by round), appended verbatim by Ikari | **user HARD** — Ikari relays the questions as one grouped blocking prompt per round and relaunches Ritsuko with the answers until she returns `frontier: empty` (see Grilling rounds); the answers are written into `### Answers` and gate the plan |
 | 3. Plan | `nerv:misato` | the ODD document (with the answers), `nerv/exploration.md`, skills | `## Specs` completed, the design `## Log` entry (must contain `### New skills, scripts and commands`), `## Tasks` (ids `T1`, `T2`, ... with `Pilot` and `Depends on`) | gatekeeper — verifies the `### New skills, scripts and commands` heading exists in the design entry |
 | 4. Criticality | `nerv:hyuga` (dispatch a) | `## Tasks`, `critical_paths` | `nerv/criticality.md`; Ikari copies it into the `Criticality` column | none |
 | 5. MAGI vote round | `nerv:balthasar`, `nerv:melchior`, `nerv:casper` (MODE: vote), one parallel batch, blind | each member's reading list (MAGI vote mechanics below) and the tasks in scope | one JSON object each per the contract in `nerv-artifacts.md`, merged by Ikari into `nerv/votes.md` and the `MAGI` column | critical task = unanimous approve; standard = 2-of-3; rejected tasks → step 6 |
@@ -68,6 +68,28 @@ mandatory cause first and passes it in `data`. A `blocked` or `failed`
 envelope never halts or retries the run. Ikari appends every envelope to
 `nerv/task-events.yaml` and logs one `task_event` entry
 (`{event, provider, result, task_ref}`) in `nerv/deliberation-log.md`.
+
+### Grilling rounds
+
+Step 2 is Ritsuko's grilling interview (the `grilling` skill, injected
+into every `MODE: test-plan` launch), run one round at a time:
+
+1. Ikari appends the first returned entry verbatim; its questions sit
+   under `### Corner-case questions` → `#### Round 1`.
+2. Ikari relays the round as one grouped Lossless Blocking Prompt, each
+   question with Ritsuko's recommended answer as its first option, and
+   records the user's words under `### Answers` → `#### Round {r}`.
+3. Ikari relaunches Ritsuko (MODE: test-plan) with the entry and round
+   `{r}+1`. From her reply Ikari replaces the entry's cases table and
+   appends the new `#### Round` under `### Corner-case questions`; earlier
+   rounds and `### Answers` stay as written.
+4. The loop ends when Ritsuko returns `frontier: empty` — possibly on the
+   first launch, in which case nothing is relayed. Only then does step 3
+   (Misato's plan) start. Step 8 (plan approval) remains the user's
+   confirmation that the interview reached a shared understanding.
+
+Each round logs its own `corner_case_relayed` and `corner_case_answer`
+events.
 
 ### Plan gatekeeper
 

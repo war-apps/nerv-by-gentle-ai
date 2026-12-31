@@ -38,16 +38,43 @@ func TestLoadManifestFS_RealEmbeddedManifest(t *testing.T) {
 			externalCount++
 		}
 	}
-	if externalCount != 9 {
-		t.Fatalf("external count = %d, want 9", externalCount)
+	if externalCount != 11 {
+		t.Fatalf("external count = %d, want 11", externalCount)
 	}
 	for _, want := range []string{
 		"tdd", "playwright-best-practices", "dotnet-best-practices",
 		"typescript-best-practices", "best-practices", "solid-principles",
 		"clean-code-guard", "hexagonal-architecture", "c4-architecture",
+		"grill-me", "grilling",
 	} {
 		if !names[want] {
 			t.Fatalf("manifest missing external skill %q", want)
+		}
+	}
+}
+
+// grill-me only redirects to grilling, which holds the interview method
+// Ritsuko applies in MODE: test-plan, so the installer must provide both.
+func TestLoadManifestFS_InstallsGrillMeAndGrillingFromMattpocock(t *testing.T) {
+	manifest, err := skills.LoadManifestFS(nerv.PluginFS())
+	if err != nil {
+		t.Fatalf("LoadManifestFS() error = %v", err)
+	}
+	for _, name := range []string{"grill-me", "grilling"} {
+		var found *skills.SkillEntry
+		for i := range manifest.Skills {
+			if manifest.Skills[i].Name == name {
+				found = &manifest.Skills[i]
+			}
+		}
+		if found == nil {
+			t.Fatalf("manifest missing %q", name)
+		}
+		if found.Kind != skills.KindExternal || found.Repo != "mattpocock/skills" || found.Skill != name {
+			t.Errorf("%s = %+v, want external mattpocock/skills --skill %s", name, *found, name)
+		}
+		if strings.Join(found.UsedBy, ",") != "interview" {
+			t.Errorf("%s used_by = %v, want [interview]", name, found.UsedBy)
 		}
 	}
 }
