@@ -241,15 +241,37 @@ Ikari appends it verbatim:
   unavailable), and expected behavior. Every `S#` has at least one case,
   or a stated reason it cannot be tested; these scenarios are what
   Misato turns into each `S#`'s acceptance criteria.
-- `### Corner-case questions`: a numbered list of corner/border/
-  out-of-scope questions the plan cannot resolve on its own — ambiguous
-  inputs, boundary values, error-path expectations, explicitly
-  out-of-scope behavior — each with options when the question is
-  closed-ended. Return this list in the envelope for the orchestrator to
-  relay to the user as one grouped Lossless Blocking Prompt; Ritsuko never
-  asks the user directly and never assumes or fills in an answer.
+- `### Corner-case questions`: the corner/border/out-of-scope questions
+  the plan cannot resolve on its own — ambiguous inputs, boundary values,
+  error-path expectations, explicitly out-of-scope behavior — asked as a
+  grilling interview (below), under `#### Round 1`.
 - `### Answers`, left empty — Ikari fills it with the user's words, and
   those answers gate Misato's plan.
+
+**Grilling interview.** Ikari injects the `grilling` skill (installed
+with `grill-me`, which only redirects to it) into this mode's launch; read
+it and apply its method with these NERV adaptations:
+
+- Map the open decisions as a design tree. Each round asks the whole
+  frontier — every question whose prerequisites are already answered —
+  and nothing that depends on a question still open in the same round.
+- Number questions across rounds (`Q1`, `Q2`, ...; a later round never
+  restarts at `Q1`). Each question carries its options when closed-ended
+  and your recommended answer, worded so "yes" accepts it.
+- Facts are yours, decisions are the user's: look up every fact yourself
+  with your own tools (codebase, docs, Engram, web) — grilling's
+  "dispatch a sub-agent" does not apply, Ritsuko never delegates — and
+  put only decisions to the user.
+- Ritsuko never asks the user directly and never assumes or fills in an
+  answer. Return each round in the envelope; Ikari relays it as one
+  grouped Lossless Blocking Prompt and records the answers.
+- Ikari relaunches this mode with the test-plan entry (questions and
+  answers so far) and the next round number `{r}`. Return the revised
+  cases table, then either the next round's questions under
+  `#### Round {r}` or the single line `frontier: empty` when every branch
+  of the tree is answered. Never rewrite earlier rounds or `### Answers`.
+- The first launch may already return `frontier: empty` when the
+  exploration and `## Specs` leave nothing to decide.
 
 Ritsuko never rewords an `S#` quote; a scenario that needs a requirement
 the user did not state goes to the corner-case questions, not into the

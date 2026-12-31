@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.3.0] - 2026-12-31
+
+### Added
+
+- `nerv install` and `nerv upgrade` install the `grill-me` and `grilling`
+  skills from `mattpocock/skills`.
+
+### Changed
+
+- FULL test plan: Ritsuko runs the corner-case interview with the
+  `grilling` method, one round at a time. Ikari relays each round as one
+  grouped prompt, each question with her recommended answer, and
+  relaunches her with the answers until she returns `frontier: empty`.
+
 ## [8.2.0] - 2026-12-17
 
 ### Added

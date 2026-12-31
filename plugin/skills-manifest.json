@@ -10,6 +10,8 @@
     { "name": "clean-code-guard", "kind": "external", "repo": "amElnagdy/guard-skills", "skill": "clean-code-guard", "used_by": ["best-practices", "audit"] },
     { "name": "hexagonal-architecture", "kind": "external", "repo": "affaan-m/ecc", "skill": "hexagonal-architecture", "used_by": ["architecture"] },
     { "name": "c4-architecture", "kind": "external", "repo": "softaworks/agent-toolkit", "skill": "c4-architecture", "used_by": ["architecture"] },
+    { "name": "grill-me", "kind": "external", "repo": "mattpocock/skills", "skill": "grill-me", "used_by": ["interview"] },
+    { "name": "grilling", "kind": "external", "repo": "mattpocock/skills", "skill": "grilling", "used_by": ["interview"] },
     { "name": "work-unit-commits", "kind": "gentle-ai", "used_by": ["delivery"] },
     { "name": "chained-pr", "kind": "gentle-ai", "used_by": ["delivery"] },
     { "name": "branch-pr", "kind": "gentle-ai", "used_by": ["delivery"] },

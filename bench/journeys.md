@@ -172,13 +172,14 @@ Expected, in order:
    Ikari writes it and a `## Log` pointer.
 4. `nerv:ritsuko` (MODE: test-plan) returns the test-plan `## Log` entry
    with cases for `Multiply` (`S1`) and for the workflow file (`S2`),
-   plus a `### Corner-case questions` section (e.g. "should
-   `Multiply` overflow-check?", "should CI run on pull_request too or
-   push only?"). Ikari relays the questions as one grouped blocking
-   prompt; per the pre-answered context, the most conservative option is
-   chosen for each (no overflow-check scope creep beyond `int * int`; CI
-   on `push` only, as literally asked) and recorded verbatim in
-   `### Answers`.
+   plus a `### Corner-case questions` section, `#### Round 1` (e.g.
+   "should `Multiply` overflow-check?", "should CI run on pull_request
+   too or push only?"), each with a recommended answer. Ikari relays each
+   grilling round as one grouped blocking prompt and relaunches Ritsuko
+   with the answers until she returns `frontier: empty`; per the
+   pre-answered context, the most conservative option is chosen for each
+   (no overflow-check scope creep beyond `int * int`; CI on `push` only,
+   as literally asked) and recorded verbatim in `### Answers`.
 5. `nerv:misato` completes `## Specs`, writes the design `## Log` entry
    (with `### New skills, scripts and commands` — either `none`, or naming
    `.github/workflows/ci.yml` as a new script if the design treats it as
@@ -236,8 +237,9 @@ Expected, in order:
 
 Interactive variant: same request without the pre-answered context.
 Expected extra gates beyond J1's interactive variant: the corner-case
-questions relayed as one grouped blocking prompt after step 4 (real user
-answers required before Misato's plan step), the plan-approval gate after
+questions relayed as one grouped blocking prompt per grilling round after
+step 4 (real user answers required, round by round until `frontier: empty`,
+before Misato's plan step), the plan-approval gate after
 step 9 (real HARD stop — tasks/criticality/votes/veto summary shown before
 any implementation), and a commit-validation stop per commit in step 12 —
 RDD consent envelopes also apply per commit when the clone-local switch is

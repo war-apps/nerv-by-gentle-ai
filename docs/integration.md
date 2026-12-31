@@ -255,8 +255,9 @@ is launched only for PR preparation or slicing.
 ```mermaid
 flowchart TB
     A["Intel (ritsuko)"] --> B["Test plan per S# (ritsuko)"]
-    B --> C["Corner-case questions [user HARD gate]"]
-    C --> D["Plan: Specs, design entry, Tasks (misato)"]
+    B --> C["Corner-case grilling rounds [user HARD gate]"]
+    C -->|"next round"| C
+    C -->|"frontier empty"| D["Plan: Specs, design entry, Tasks (misato)"]
     D --> E["Criticality (hyuga)"]
     E --> F["MAGI vote: balthasar + melchior + casper — parallel, blind"]
     F --> G{"Rejected tasks?"}
@@ -288,7 +289,8 @@ flowchart TB
 FULL adds MAGI governance on top of the shared primitives (RED/GREEN/
 REFACTOR, user-validated commits, RDD hook) and keeps its own work-unit
 cycle: Kaworu RED, Aoba commit, pilot GREEN, Aoba commit. Ritsuko produces intel and a test
-plan per `S#`, gated by a user corner-case interview; Misato's plan
+plan per `S#`, gated by a user corner-case interview run in grilling
+rounds (the `grilling` skill, installed with `grill-me`); Misato's plan
 (`## Specs`, a design entry and `## Tasks` in the ODD document) goes through
 criticality, a blind parallel MAGI vote (with a capped revise loop on
 rejection), and Fuyutsuki's governance veto before a single whole-plan user
@@ -424,7 +426,7 @@ gate, wave-based implementation, and Kaji's four-pass audit before close.
 branch, base), plus any task question the nerv-task tool returns as
 `needs_input` when it is installed; a commit-validation
 stop before every commit (Ikari's in DIRECT/LIGHT, Aoba's in FULL); the corner-case questions relayed as one
-grouped prompt in FULL; the whole-plan approval HARD gate in FULL; the
+grouped prompt per grilling round in FULL; the whole-plan approval HARD gate in FULL; the
 ranked issue gate after an audit; and the RDD consent envelope after a
 commit when review is due. Every one of these is a Lossless Blocking
 Prompt — relayed verbatim, never decided on the user's behalf. While one is

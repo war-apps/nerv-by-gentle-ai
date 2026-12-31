@@ -25,7 +25,7 @@ Runner: `go vet ./...` and `go test ./...` in each repository, plus nerv's hook 
 | N1 | S3 | nerv | inline | done | b161ca6 |
 | N2 | S5 | nerv | inline | done | 165bd94 |
 | N3 | S2 | nerv | inline | done | 891b5b0 |
-| N4 | S8 | nerv | inline | in progress | f42b016 (docs); release pending |
+| N4 | S8 | nerv | inline | done | f42b016, v8.2.0 |
 
 Route evidence: each item is small and the repositories depend on the kit release, so the work runs inline, one task after another.
 
@@ -44,4 +44,12 @@ Route evidence: each item is small and the repositories depend on the kit releas
   - N3 891b5b0: `lookUpTools` runs once per command (notice, migrate, doctor cached, install offer): one `version` run per tool instead of two.
   - N4 f42b016: the CHANGELOG, docs/commands.md and the usage text name nerv-release 3.0.0 or later.
   - Next, each waiting for the user's yes: kit PR and release 0.3.1; bump the kit in nerv-release and nerv (K1 only takes effect there through the kit); nerv-release PR and release 3.0.1; nerv PR and release.
+- L5 (2026-12-17): Delivered. Each step ran after the user's yes.
+  - nerv-kit v0.3.1: PR #16, release #17 (annotated tag on its merge commit), back-merge #18. Windows CI first failed on #16: the test's orphaned grandchild held runner.test.exe, so `go test` could not delete it. The test now kills the grandchild by the pid the parent prints (ed54c95); RED rechecked against the old runner.
+  - nerv-kit 0.3.1 bumped in nerv-release (9ef3413) and nerv (0d02d29; nerv was still on 0.2.0).
+  - nerv-release v3.0.1: PR #27, release #28, back-merge #29.
+  - nerv v8.2.0: PR #224, release #225, back-merge #226 (opened by the workflow).
+    - Ruling: `maintainer-release apply` would leave the hand-written notes under `[Unreleased]`, so the section was cut by hand, as 8.1.0 was. The guard passed.
+    - The notes were missing the configuration scopes and the gentle-ai update notice, which were already on develop. They were added, and the repository personal-key change is listed under Changed.
+  - The merged branches were deleted locally and on origin.
 
